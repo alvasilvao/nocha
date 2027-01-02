@@ -5,11 +5,3 @@ icon = "🏙"
 schedule = ["07:00"]
 post = "channel"
 template = "city"
-
-[rules]
-web = true
-agents = false
-shell = false
-read = ["job"]
-write = ["job:data"]
-commands = []

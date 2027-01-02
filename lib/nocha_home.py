@@ -232,7 +232,7 @@ def runs_on(engine, own, agents):
 
 # What conversations about the notes may not change (nocha.toml's [conversations]; these are the defaults), and what
 # they never may: the threads' notes and a channel's tag are Nocha's, the rest other tools' settings.
-DEFAULT_CONVERSATIONS = {"read_only": ["{jobs}"]}
+DEFAULT_CONVERSATIONS = {"read_only": []}
 KEPT = ("**/Threads/**", "**/.channel", ".claude/**", ".git/**", ".obsidian/**")
 # Voice capture in Nocha (nocha.toml's [voice]; these are the defaults).
 DEFAULT_VOICE = {

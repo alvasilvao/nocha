@@ -80,30 +80,23 @@ class DmActions(unittest.TestCase):
         self.assertNotIn("↩️", report)
         job = jobs.load("ai-radar")
         self.assertEqual((job.agent, job.schedule), ("stockholm-ai", ["Mon 06:30"]))
-        self.assertEqual(job.rules.write, ["job:data", "notes:Work/Stockholm"])
-        self.assertIn("notes:Work/Stockholm", job.rules.read)
         self.assertIn("Find companies.", (job.dir / "prompt.md").read_text())
         self.assertIn("Be short.", (job.dir / "instructions.md").read_text())
-        self.assertTrue((NOTES / "Work/Stockholm").is_dir())  # a run couldn't make it
         self.assertEqual(git("status", "--porcelain", "agents", "jobs").strip(), "")
         self.assertEqual(git("log", "-1", "--format=%s").strip(), "ai-radar: new job (a Nocha DM, #7)")
 
-    def test_a_job_that_needs_more_widens_its_agent_and_says_so(self):
-        self.do({"do": "new-agent", "label": "Tutor"})
-        report = self.do({"do": "new-job", "agent": "tutor", "label": "Look", "schedule": ["07:00"], "prompt": "Look.",
-                          "access": {"web": True, "read": ["Daily"]}})
-        self.assertIn("tutor can now also, in its DM and its other jobs: reading your notes in Daily/", report)
-        self.assertNotIn("⚠️", report)  # the web with private notes: mine to choose, no warning
-        self.assertEqual(permissions.beyond(jobs.load("look").rules, agents.limits(agents.load_agent("tutor"))), [])
-
-    def test_a_job_can_do_what_its_agent_can(self):
-        self.do({"do": "new-agent", "label": "Tutor", "access": {"read": ["Daily"]}})
-        report = self.do({"do": "new-job", "agent": "tutor", "label": "Look", "schedule": ["07:00"], "prompt": "Look."})
-        self.assertIn("It can do what tutor can: Can read: its own folder, your notes in Daily/", report)
+    def test_access_asked_for_as_before_is_left_out(self):
+        report = self.do({"do": "new-agent", "label": "Tutor", "access": {"read": ["Daily"]}},
+                         {"do": "new-job", "agent": "tutor", "label": "Look", "schedule": ["07:00"], "prompt": "Look.", "access": {"shell": True}, "web": False})
+        self.assertNotIn("Not done", report)
         self.assertNotIn("[rules]", (jobs.JOBS / "look" / "job.toml").read_text())
-        less = self.do({"do": "edit-agent", "agent": "tutor", "access": {}})
-        self.assertNotIn("go without", less)  # it follows its agent
-        self.assertEqual(jobs.load("look").rules.read, ["job"])
+        self.assertFalse((NOCHA / "agents" / "tutor" / "limits.toml").exists())
+        self.assertFalse(jobs.load("look").rules.shell)
+
+    def test_a_job_with_todays_events(self):
+        self.do({"do": "new-job", "label": "Look", "schedule": ["07:00"], "prompt": "Look.", "calendar": True})
+        self.assertTrue(jobs.load("look").rules.calendar)
+        self.assertIn("calendar is true or false", self.do({"do": "new-job", "label": "X", "schedule": ["07:00"], "prompt": "x", "calendar": "yes"}))
 
     def test_a_job_tied_to_a_place_has_its_time_zone(self):
         new = {"do": "new-job", "label": "Rome", "schedule": ["07:00"], "prompt": "The weather in Rome.", "timezone": "Europe/Rome"}
@@ -139,13 +132,10 @@ class DmActions(unittest.TestCase):
         self.assertIn("New job", report)
         self.assertEqual(jobs.load("berlin").template, "brief")
 
-    def test_never_a_shell_or_other_commands_and_only_folders(self):
+    def test_what_is_refused(self):
         new = {"do": "new-job", "label": "X", "schedule": ["07:00"], "prompt": "x"}
-        for access, why in (({"shell": True}, "never a shell"), ({"commands": ["curl"]}, "only be given on the Agents page"),
-                            ({"write": [".claude"]}, "isn't a folder"), ({"write": ["Topics/A.md"]}, "by folder"),
-                            ({"write": ["../x"]}, "isn't")):
-            self.assertIn(why, self.do({**new, "access": access}), access)
-        self.assertFalse((NOCHA / "jobs" / "x").exists())
+        self.assertIn("doesn't take shell", self.do({**new, "shell": True}))
+        self.assertIn("doesn't take commands", self.do({**new, "commands": ["curl"]}))
         self.assertIn("Not done", self.do({**new, "schedule": ["07:00", "07:10"]}))
         self.assertIn("Not done", self.do({**new, "agent": "gone"}))
         self.assertIn("can't start with --", self.do({**new, "label": "--rules"}))

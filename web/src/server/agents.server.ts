@@ -2,9 +2,7 @@
 // job's times and how its last run went (bin/nocha-runs), and the housekeeping for Settings. Changes go
 // through bin/agent, which checks them with the job reader and commits them. Not agent.server.ts:
 // that one asks an agent in its DM. Server only.
-import type { Reach, Users } from '#/lib/reach'
 import { binPath, runBin } from '#/server/bin.server'
-import { reachOfRules } from '#/server/connectors.server'
 import { db } from '#/server/db.server'
 import { clearJobsCache, jobsToShow, listJobs } from '#/server/jobs.server'
 import type { JobInfo } from '#/server/jobs.server'
@@ -26,26 +24,13 @@ export type AgentInfo = {
   default: boolean
   /** Who it is (agents/<id>/soul.md): every run of its jobs reads it first. Words, not permissions. */
   soul: string
-  /** What it can reach, in its DM and its jobs (agents/<id>/limits.toml); null when it doesn't read (limitsError says why). */
-  limits: Limits | null
+  /** Why its programs (agents/<id>/limits.toml) don't read; '' when they do, or it has none. */
   limitsError: string
-  /** Its limits in plain words; wide: reaches past a job's own folder (all your notes, any command). */
-  limitsAccess: { text: string; wide: boolean }[]
-  /** What its DM may reach (lib/access.py); null when its limits don't read. */
-  dm: DmAccess | null
   jobs: string[]
 }
 
-/** An agent's DM: reads and writes in words ('' for no notes). kept: what its DM still goes by, from before
- *  it had all that the agent has: "notes" (without the web) or "web" (without all the notes); '' for nothing (AgentFields.dm). */
-export type DmAccess = { web: boolean; all_notes: boolean; kept: string; reads: string; writes: string }
-
-/** What each kind of run and conversation may reach, in words (lib/access.py SITUATIONS). */
-export type Situation = { id: string; title: string; what: string; reads: string; web: string; writes: string; jobs: string }
-export type Permissions = { rule: string; why: string; situations: Situation[]; gaps: string[]; agents: Pick<AgentInfo, 'id' | 'label' | 'icon' | 'default' | 'dm' | 'limitsError'>[] }
-
-/** A job's [rules], or an agent's limits: the same keys (lib/permissions.py RULE_KEYS). */
-export type Limits = { web: boolean; agents: boolean; shell: boolean; read: string[]; write: string[]; commands: string[]; calendar?: boolean; connectors?: string[] }
+/** What every agent can reach and what none can, in words (lib/access.py), for the page about it. */
+export type Permissions = { rule: string; why: string; can: { id: string; title: string; text: string }[]; cant: string[]; gaps: string[] }
 
 export type AgentJob = {
   name: string
@@ -71,14 +56,9 @@ export type AgentJob = {
   last: number | null
   result: RunRow['result']
   log: string[]
-  /** What it may do, in plain words; wide: reaches past the job (all your notes, any command). */
-  access: { text: string; wide: boolean }[]
-  /** The web and the connectors it may use. */
-  reach: Reach
 }
 
-/** reach: what it can use, in its DM and its jobs. */
-export type AgentCard = Omit<AgentInfo, 'jobs'> & { jobs: AgentJob[]; reach: Reach }
+export type AgentCard = Omit<AgentInfo, 'jobs'> & { jobs: AgentJob[] }
 
 export type Housekeeping = Pick<RunRow, 'id' | 'description' | 'when' | 'next' | 'last' | 'result'> & { log: string[] }
 
@@ -86,22 +66,16 @@ const command = () => process.env.NOCHA_AGENT || binPath('agent')
 
 const agentTool = (args: string[]) => runBin(command(), args, 30_000)
 
-type AgentList = { agents: AgentInfo[]; errors: Record<string, string> } & Pick<Permissions, 'rule' | 'why' | 'situations' | 'gaps'>
+type AgentList = { agents: AgentInfo[]; errors: Record<string, string> } & Permissions
 
 export async function listAgentInfo(): Promise<AgentList> {
   return JSON.parse(await agentTool(['list'])) as AgentList
 }
 
-/** The Permissions page: the rule, each situation, and what each agent's DM really gets. */
+/** The page about what agents can reach. */
 export async function permissions(): Promise<Permissions> {
-  const { rule, why, situations, gaps, agents } = await listAgentInfo()
-  return {
-    rule,
-    why,
-    situations,
-    gaps,
-    agents: agents.map(({ id, label, icon, default: isDefault, dm, limitsError }) => ({ id, label, icon, default: isDefault, dm, limitsError })),
-  }
+  const { rule, why, can, cant, gaps } = await listAgentInfo()
+  return { rule, why, can, cant, gaps }
 }
 
 /** Every agent with its jobs (the default agent first), and what doesn't read, with why. */
@@ -115,7 +89,6 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
   const jobByName = new Map(jobs.map((j) => [j.name, j]))
   const card = (a: AgentInfo): AgentCard => ({
     ...a,
-    reach: reachOfRules([a.limits])[0],
     jobs: a.jobs
       .map((n) => jobByName.get(n))
       .filter((j): j is JobInfo => !!j)
@@ -140,29 +113,11 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
           last: r?.last ?? null,
           result: r?.result ?? 'never',
           log: r?.log ?? [],
-          access: j.access ?? [],
-          reach: reachOfRules([j.rules])[0],
         }
       })
       .sort((x, y) => (x.next ?? Infinity) - (y.next ?? Infinity) || x.label.localeCompare(y.label)),
   })
   return { agents: agents.map(card), errors: { ...agentErrors, ...jobErrors } }
-}
-
-/** Who can use the web ('web'), and each connector by its id: for Settings → Connectors. */
-export async function whoUses(): Promise<{ web: Users; connectors: Record<string, Users> }> {
-  const [{ agents }, { jobs }] = await Promise.all([listAgentInfo(), listJobs()])
-  const label = new Map(agents.map((a) => [a.id, a.label]))
-  const users = (has: (r: { web: boolean; connectors?: string[] }) => boolean, dms: string[] = []): Users => ({
-    jobs: jobs.filter((j) => has(j.rules)).map((j) => ({ name: j.name, label: j.label, icon: j.icon, agent: label.get(j.agent) ?? j.agent })),
-    agents: agents.filter((a) => a.limits && has(a.limits)).map(({ id, label: l, icon }) => ({ id, label: l, icon })),
-    dms,
-  })
-  const ids = new Set([...jobs.map((j) => j.rules), ...agents.map((a) => a.limits)].flatMap((r) => r?.connectors ?? []))
-  return {
-    web: users((r) => r.web, agents.filter((a) => a.dm?.web).map((a) => a.label)),
-    connectors: Object.fromEntries([...ids].map((id) => [id, users((r) => !!r.connectors?.includes(id))])),
-  }
 }
 
 /** The housekeeping (posting results, committing the notes, the backup): Settings → Housekeeping. */
@@ -175,9 +130,7 @@ export async function housekeeping(): Promise<Housekeeping[]> {
 
 // Nitro bundles the background plugin and the sidebar separately. Share the job-to-DM
 // mapping across both copies in this process, just like the database and event bus.
-const g = globalThis as { __nochaJobDms?: Record<string, string>; __nochaArchiving?: Promise<void>; __nochaAgentDms?: Record<string, DmAccess | null> }
-/** What each agent's DM may reach, by its channel, as of the last sync. */
-export const agentDms = (): Record<string, DmAccess | null | undefined> => g.__nochaAgentDms ?? {}
+const g = globalThis as { __nochaJobDms?: Record<string, string>; __nochaArchiving?: Promise<void> }
 export const jobAuthorDms = (): Record<string, string> => g.__nochaJobDms ?? {}
 
 /** Every job's posts and answers shown as its agent now, and its channel told who posts in it; and
@@ -225,7 +178,6 @@ export async function syncAgentAuthors() {
     }
   })()
   g.__nochaJobDms = Object.fromEntries(next)
-  g.__nochaAgentDms = Object.fromEntries(agents.map((a) => [dmChannelOf(a.id), a.dm]))
   // One at a time: two would each take a new job for theirs to pause.
   await (g.__nochaArchiving = (g.__nochaArchiving ?? Promise.resolve()).then(pauseArchivedJobs).catch((e) => console.error('Jobs of archived projects:', e)))
 }
@@ -267,30 +219,12 @@ async function pauseArchivedJobs() {
   }
 }
 
-export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; dm?: string; limits?: Limits; /** A project's folder that moves: its jobs' rules follow it. */ moved?: { from: string; to: string }; /** A deleted agent's id, for a new one to have its name and DM. */ id?: string }
+export type AgentFields = { label?: string; icon?: string; about?: string; soul?: string; model?: string; /** A deleted agent's id, for a new one to have its name and DM. */ id?: string }
 
 const fieldArgs = (f: AgentFields) => [
-  ...(['label', 'icon', 'about', 'soul', 'model', 'dm'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
-  ...(f.limits ? ['--limits', JSON.stringify(f.limits)] : []),
+  ...(['label', 'icon', 'about', 'soul', 'model'] as const).flatMap((k) => (f[k] === undefined ? [] : [`--${k}`, f[k]])),
   ...(f.id ? ['--id', f.id] : []),
-  ...(f.moved ? ['--folder', f.moved.from, '--folder-to', f.moved.to] : []),
 ]
-
-/** What `rules` ask for past an agent's limits, in plain words ([] if they fit); agent null: past a
- *  new agent's limits (the web and its jobs' own folders). For the Agents page's and New job's "this
- *  needs more" before anything is widened. */
-export async function limitsNeeded(agent: string | null, rules: Limits): Promise<{ beyond: string[]; agent: string }> {
-  return JSON.parse(await agentTool(['needs', agent ?? '-', '--rules', JSON.stringify(rules)])) as { beyond: string[]; agent: string }
-}
-
-/** What an agent's jobs would go without under new limits, in plain words. One without rules of its own follows the agent, and isn't said. */
-export async function jobsLose(agent: string, limits: Limits): Promise<{ label: string; what: string[] }[]> {
-  return (JSON.parse(await agentTool(['loses', agent, '--limits', JSON.stringify(limits)])) as { loses: { label: string; what: string[] }[] }).loses
-}
-
-/** Adds to an agent's limits what `rules` need (after I confirmed it in plain words). */
-export const widenAgent = (agent: string, rules: Limits) =>
-  changed(agentTool(['widen', agent, '--rules', JSON.stringify(rules)]).then((o) => JSON.parse(o) as { added: string[] }))
 
 const changed = async <T>(p: Promise<T>) => {
   const out = await p
@@ -301,7 +235,7 @@ const changed = async <T>(p: Promise<T>) => {
 export const newAgent = (f: AgentFields) => changed(agentTool(['new', ...fieldArgs(f)]).then((o) => JSON.parse(o) as { id: string }))
 export const editAgent = (id: string, f: AgentFields) => changed(agentTool(['edit', id, ...fieldArgs(f)]).then((out) => JSON.parse(out) as { id: string }))
 export const deleteAgent = (id: string) => changed(agentTool(['delete', id]).then((o) => JSON.parse(o) as { moved: string[] }))
-export const moveJob = (job: string, agent: string) => changed(agentTool(['move', job, agent]).then((o) => ({ job, agent, held: (JSON.parse(o) as { held: string[] }).held })))
+export const moveJob = (job: string, agent: string) => changed(agentTool(['move', job, agent]).then(() => ({ job, agent })))
 export const pauseJob = (job: string, paused: boolean) =>
   changed(agentTool([paused ? 'pause' : 'resume', job]).then(() => ({ job, paused })))
 export type JobFields = { label?: string; icon?: string; instructions?: string; prompt?: string; model?: string }

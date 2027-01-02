@@ -4,7 +4,7 @@
 What I've been into lately comes only from my own words: the daily notes changed since the last run, what I
 wrote in channels since then (never DMs, nor what a job posted: that isn't my interest), and my goal and
 questions in each study topic's note. Plus the topics already given to Picks (this job's own
-data/<date>.md). This job has no web; Picks, which has, never sees the notes.
+data/<date>.md).
 
 Exits 10 (bin/job-run: skip the run) if no daily note with something in it changed since the last
 run. The last run is the newest of data/<date>.md and data/skipped.txt; before any, the last 2 days.

@@ -4,7 +4,7 @@ import { root, server, toast } from './ui'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { NewThread } from '#/components/threads/NewThread'
-import { aboutNote, linkable, reachOf, sideThread, threadSide } from '#/lib/ask-note'
+import { aboutNote, linkable, sideThread, threadSide } from '#/lib/ask-note'
 import { DM_CHANNEL } from '#/lib/dm'
 import { setKeptText } from '#/lib/kept-text'
 import { openSession } from '#/lib/note-sessions'
@@ -34,16 +34,6 @@ it('a link can’t hold every name', () => {
   expect(aboutNote('People/Sofia', 'Hi')).toBe('About [[People/Sofia]]\n\nHi')
 })
 
-it('what an agent may do with a note, from its DM’s access in words', () => {
-  const dm = (all_notes: boolean, reads: string, writes: string) => reachOf({ all_notes, reads, writes }, 'People/Sofia')
-  expect(dm(true, 'all your notes', 'all your notes')).toEqual({ reads: true, writes: true })
-  expect(dm(true, 'all your notes', 'Daily/')).toEqual({ reads: true, writes: false })
-  expect(dm(false, 'Daily/, People/', 'People/')).toEqual({ reads: true, writes: true })
-  expect(dm(false, 'Trips, 2026/, People/Sofia.md/', '')).toEqual({ reads: true, writes: false })
-  expect(dm(false, 'Peo/', '')).toEqual({ reads: false, writes: false })
-  expect(reachOf(null, 'People/Sofia')).toEqual({ reads: false, writes: false })
-})
-
 it('asks about the note, once what’s typed in it is saved', async () => {
   const flush = vi.fn(async () => {})
   const close = openSession({ id: NOTE.id, live: false, blocked: () => false, flush, settled: async () => {} })
@@ -65,13 +55,4 @@ it('a note not saved yet isn’t asked about, and the words stay', async () => {
   expect(server.ask).not.toHaveBeenCalled()
   expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Add that they moved')
   close()
-})
-
-it('an agent that can’t see the note says so, and isn’t asked', async () => {
-  server.getNoteReach.mockResolvedValue({ [DM_CHANNEL]: { reads: false, writes: false } })
-  show()
-  await screen.findByText(/Nocha can’t see this note/)
-  write('Hi')
-  send()
-  expect(server.ask).not.toHaveBeenCalled()
 })

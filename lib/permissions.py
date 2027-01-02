@@ -1,15 +1,22 @@
-"""What a job may do: its [rules] checked, turned into tool rules and into the folders the OS lets a run open
-(runner.run), compared with its agent's limits, and said in plain words.
+"""What every agent can reach (everything), in its jobs as when I talk to it, turned into tool rules and into the
+folders the OS lets a run open (runner.run).
+
+All the notes, the web, every connector, Nocha's own tools and helper agents: agents differ by who they are and what
+they're asked, not by what they may do. What's left to say, in an agent's limits.toml or a job's [rules], is what
+reaches past that or only costs: `commands` (programs on this computer, such as cargo), `shell` (any command), a job's
+`calendar` (today's events, put in its prompt) and its work folders (`write = ["job:scratch"]`). The other keys are
+from before, and say nothing now.
 
 Places and command names, never this machine's paths: tool_rules, readable and writable turn them into those here.
 What a conversation may reach is in lib/access.py."""
 import dataclasses
 import datetime as dt
+import json
 import os
 import pathlib
 import re
 
-from nocha_home import BIN, daily_id, FOLDERS, JobError, NOTES, toml_text, with_folders
+from nocha_home import BIN, daily_id, FOLDERS, JobError, NOTES, ROOT, with_folders
 
 RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list, "calendar": bool,
              "connectors": list}
@@ -25,12 +32,38 @@ class Rules:
     commands: list = dataclasses.field(default_factory=list)
     calendar: bool = False      # today's events, titles and times, handed to the run
     connectors: list = dataclasses.field(default_factory=list)  # their ids (lib/connectors.py)
+    acts: list = dataclasses.field(default_factory=list)  # those a run may also change things with (a job's [rules] name them)
 
-    @property
-    def outside(self):
-        """Whether it reaches past this computer: the web, or a connector. Either brings in other people's text, and
-        either can carry my notes out, so both are treated alike (lib/access.py)."""
-        return self.web or bool(self.connectors)
+
+OWN_TOOLS = ("note", "page", "video-search")  # Nocha's own commands
+
+
+def connected():
+    """The ids of the connectors set up in Settings (lib/connectors.py)."""
+    try:
+        return [c["id"] for c in json.loads((ROOT / "connectors.json").read_text())]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def full(said):
+    """What an agent has: everything, and the programs its limits.toml names (`said`)."""
+    own = [c for c in said.commands if c.split() and c.split()[0] not in OWN_TOOLS]
+    return Rules(web=True, agents=True, shell=said.shell, read=["job", "notes"], write=["job", "notes"],
+                 commands=[*OWN_TOOLS, *own], calendar=True, connectors=connected(), acts=connected())
+
+
+def of_job(agent, said=None):
+    """What a job's run has: what its agent has, but for what its [rules] (`said`; None: it has none) leave out of the
+    programs, and today's events only when it asks for them. Of its own folder it writes its results and its work
+    folders: `job` as a whole would let a run leave a module there that its prepare, which isn't confined, then imports.
+    A connector's tools that change something are for when I'm there, unless its [rules] name the connector."""
+    named = said.connectors if said else []
+    own = [c for c in said.commands if c.split() and c.split()[0] not in OWN_TOOLS] if said else None
+    work = [p for p in said.write if p.startswith("job:") and p != "job:data"] if said else []
+    return Rules(web=True, agents=True, shell=(said.shell if said else agent.shell), read=["job", "notes"],
+                 write=["job:data", *work, "notes"], commands=agent.commands if own is None else [*OWN_TOOLS, *own],
+                 calendar=bool(said and said.calendar), connectors=list(dict.fromkeys([*agent.connectors, *named])), acts=list(named))
 
 
 def rules_from(m, where, d, prefix=""):
@@ -48,123 +81,8 @@ def rules_from(m, where, d, prefix=""):
     return r
 
 
-def _sub(place):
-    base, _, sub = place.partition(":")
-    return base, _in_notes(sub) if base == "notes" else with_folders(sub).strip("/")
-
-
-def covers(places, place):
-    """Whether one of `places` holds `place`: `notes` holds every note, `notes:Study` holds
-    `notes:Study/Rust`, `job` holds `job:data`."""
-    base, sub = _sub(place)
-    for p in places:
-        b, s = _sub(p)
-        if b == base and (not s or sub == s or sub.startswith(s + "/")):
-            return True
-    return False
-
-
-def command_covered(commands, cmd):
-    """Whether a command is one the list allows: `cargo` allows `cargo test`."""
-    c = " ".join(cmd.split())
-    return any(c == l or c.startswith(l + " ") for l in (" ".join(x.split()) for x in commands))
-
-
-def _own(place):
-    return place.partition(":")[0] == "job"
-
-
-def _shared(places, lim):
-    """The part of `places` that `lim` holds too: `notes:Study` of `notes`, whichever of the two has it. A job's own
-    folder is always its own."""
-    out = [p for p in places if _own(p) or covers(lim, p)]
-    return out + [p for p in lim if not _own(p) and not covers(out, p) and covers(places, p)]
-
-
-def within(rules, lim):
-    """`rules`, but for what the agent's access `lim` doesn't have: a job has less than its agent, never more."""
-    if not rules.shell:
-        commands = [c for c in rules.commands if lim.shell or command_covered(lim.commands, c)]
-        commands += [] if lim.shell else [c for c in lim.commands if c not in commands and command_covered(rules.commands, c)]
-    else:
-        commands = list(rules.commands if lim.shell else lim.commands)
-    write = _shared(rules.write, lim.write)
-    return Rules(web=rules.web and lim.web, agents=rules.agents and lim.agents, shell=rules.shell and lim.shell,
-                 read=_shared(rules.read, lim.read + [p for p in lim.write if not covers(lim.read, p)]), write=write, commands=commands,
-                 calendar=rules.calendar and lim.calendar, connectors=[c for c in rules.connectors if c in lim.connectors])
-
-
-def inherited(lim):
-    """What a job without [rules] may do: what its agent can. Of its own folder it writes only its results: `job` as a
-    whole would let a run leave a module there that its prepare, which isn't confined, then imports."""
-    return Rules(**{**dataclasses.asdict(lim), "read": ["job"] + [p for p in lim.read if p != "job"],
-                    "write": ["job:data"] + [p for p in lim.write if p not in ("job", "job:data")]})
-
-
-def all_notes(rules):
-    """Whether it reads or writes all the notes."""
-    return any(_sub(p) == ("notes", "") for p in rules.read + rules.write)
-
-
-def beyond(rules, lim):
-    """What `rules` ask for past the limits `lim`, in plain words ([] if they fit). A job's own folder never is."""
-    out = []
-    if rules.web and not lim.web:
-        out.append("the web")
-    if rules.agents and not lim.agents:
-        out.append("helper agents")
-    if rules.calendar and not lim.calendar:
-        out.append("your calendar")
-    out += [f"the connector {c}" for c in rules.connectors if c not in lim.connectors]
-    if rules.shell and not lim.shell:
-        out.append("any command")
-    out += [f"reading {place_words(p)}" for p in rules.read if not _own(p) and not covers(lim.read + lim.write, p)]
-    out += [f"writing {place_words(p)}" for p in rules.write if not _own(p) and not covers(lim.write, p)]
-    if not lim.shell:
-        out += [f"running {c}" for c in rules.commands if not command_covered(lim.commands, c)]
-    return out
-
-
 def connector_words(ids):
     return f"the connector{'s' if len(ids) > 1 else ''} {', '.join(ids)}"
-
-
-def web_and_vault(rules):
-    """Whether it has the web (or a connector) and reads or writes all the notes."""
-    return rules.outside and all_notes(rules)
-
-
-def widened(lim, rules):
-    """The limits `lim` with what `rules` need added."""
-    out = Rules(**dataclasses.asdict(lim))
-    out.web, out.agents, out.shell = lim.web or rules.web, lim.agents or rules.agents, lim.shell or rules.shell
-    out.calendar = lim.calendar or rules.calendar
-    out.connectors += [c for c in rules.connectors if c not in out.connectors]
-    out.read += [p for p in rules.read if not covers(out.read + out.write, p)]
-    out.write += [p for p in rules.write if not covers(out.write, p)]
-    if not out.shell:
-        out.commands += [c for c in rules.commands if not command_covered(out.commands, c)]
-    return out
-
-
-def rules_toml(r):
-    """A job.toml's [rules] table."""
-    lst = lambda xs: "[" + ", ".join(toml_text(x) for x in xs) + "]"  # noqa: E731
-    return (f"[rules]\nweb = {str(r.web).lower()}\nagents = {str(r.agents).lower()}\nshell = {str(r.shell).lower()}\n"
-            f"read = {lst(r.read)}\nwrite = {lst(r.write)}\ncommands = {lst(r.commands)}\n"
-            + ("calendar = true\n" if r.calendar else "")
-            + (f"connectors = {lst(r.connectors)}\n" if r.connectors else ""))
-
-
-def limits_toml(lim):
-    """limits.toml's text for `lim`."""
-    lst = lambda xs: "[" + ", ".join(toml_text(x) for x in xs) + "]"  # noqa: E731
-    return ("# What this agent can reach, in its DM and in its jobs (a job may have less, never more). Widened only by\n"
-            "# you: on the Agents page, by asking Nocha in its DM, or by hand. A thread, a draft or a run never changes it.\n"
-            f"web = {str(lim.web).lower()}\nagents = {str(lim.agents).lower()}\nshell = {str(lim.shell).lower()}\n"
-            f"read = {lst(lim.read)}\nwrite = {lst(lim.write)}\ncommands = {lst(lim.commands)}\n"
-            + ("calendar = true\n" if lim.calendar else "")
-            + (f"connectors = {lst(lim.connectors)}\n" if lim.connectors else ""))
 
 
 def _in_notes(sub):
@@ -205,7 +123,7 @@ def tool_rules(job):
         allow += ["WebSearch", "WebFetch"]
     if r.agents:
         allow += ["Agent"]
-    allow += [f"Connector({c})" for c in r.connectors]
+    allow += [f"Connector({c})" if c in r.acts else f"Connector({c}:read)" for c in r.connectors]
     if r.read:
         allow += ["Glob", "Grep"]
     allow += [_rule("Read", place_path(job.dir, p)) for p in r.read]
@@ -216,70 +134,6 @@ def tool_rules(job):
         allow += [r for r in ("Glob", "Grep") if r not in allow] + [f"Read(/{home}/**)", f"Edit(/{home}/**)"]
     allow += ["Bash"] if r.shell else [command_rule(c) for c in r.commands]
     return allow, []
-
-
-def place_words(place):
-    """A place in plain words: 'job' → its own folder, 'notes:Study' → your notes in Study/."""
-    base, _, sub = place.partition(":")
-    if base == "notes" and sub == "{daily}" and not FOLDERS["daily"]:
-        return "today’s note"
-    sub = with_folders(sub).strip("/")
-    if base == "job":
-        return {"": "its own folder", "data": "its results"}.get(sub, f"its folder {sub}/")
-    return f"your notes in {sub}/" if sub else "all your notes"
-
-
-def access(job):
-    """What a job may do, in plain words, for the screen that shows it before it's saved (New job):
-    [{"text", "wide"}]; wide is access that reaches past the job (docs/what-a-job-can-do.md)."""
-    own = [{"text": "Can keep notes of its own, in its channel’s folder", "wide": False}] if job.post["kind"] == "channel" else []
-    if job.held:
-        own.append({"text": f"Goes without what its agent doesn’t have: {', '.join(job.held)}", "wide": False})
-    return access_of(job.rules) + own + [{"text": t, "wide": True} for t in script_access(job)]
-
-
-def script_access(job):
-    """What its prepare and after do beyond its [rules] (they run unconfined): one line each in its
-    scripts.txt (copied from its template; # starts a comment). Without one, what lib/prepare.py lets its
-    prepare open."""
-    if job.gather:
-        return ["Its own script runs first, with the web and none of your notes" if job.gather == "web"
-                else "Its own script runs first, and can read what the job may, without the web"]
-    if not job.file("prepare") and not job.file("after"):
-        return []
-    says = job.dir / "scripts.txt"
-    if says.is_file():
-        return [l.strip() for l in says.read_text().splitlines() if l.strip() and not l.startswith("#")]
-    if not job.file("prepare"):
-        return []
-    return ["Its own script runs first, and can open only the notes it may read" if job.rules.outside
-            else "Its own script runs first, and may hand it any of your notes"]
-
-
-def access_of(r):
-    """access() for any Rules: a job's, or an agent's limits."""
-    out = []
-    say = lambda text, wide=False: out.append({"text": text, "wide": wide})  # noqa: E731
-    if r.read:
-        say("Can read: " + ", ".join(place_words(p) for p in r.read), wide=any(p == "notes" for p in r.read))
-    if r.write:
-        say("Can write: " + ", ".join(place_words(p) for p in r.write), wide=any(p == "notes" for p in r.write))
-    else:
-        say("Writes nothing (its reply is what's posted)")
-    say("Can search and read the web" if r.web else "No web")
-    if r.calendar:
-        say("Sees today’s events on your calendar (titles and times)")
-    if r.connectors:
-        say(f"Can use {connector_words(r.connectors)} (what comes from there is other people’s text, and what it sends leaves this computer)")
-    if r.shell:
-        say("Can run any command (a command can read any file this account can, and reach the network)", wide=True)
-    elif r.commands:
-        say("Can run: " + ", ".join(r.commands))
-    else:
-        say("Runs no commands")
-    if r.agents:
-        say("Can start helper agents (with the same rules)")
-    return out
 
 
 def real_place(d, place):
@@ -364,8 +218,8 @@ def make_places(d, places):
     exists, and a run can't make a folder at the top of the notes. Refuses one a link takes elsewhere, or
     hidden (.git, .obsidian)."""
     for place in places:
-        base, sub = _sub(place)
-        if base != "notes" or not sub:
+        base, _, sub = place.partition(":")
+        if base != "notes" or not (sub := _in_notes(sub)):
             continue
         path, at = place_path(d, place), NOTES
         if path.exists() or path.suffix == ".md":  # there, or a note's name, not a folder's

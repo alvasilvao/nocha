@@ -1,7 +1,6 @@
 """A job's gather.py (lib/gather.py): what it can reach, what it keeps, and what the run gets of it."""
 import http.server
 import os
-import pathlib
 import shutil
 import signal
 import socket
@@ -10,7 +9,7 @@ import threading
 import unittest
 from unittest import mock
 
-from support import CODE, NOCHA, NOTES, TMP, jobs, make_job, permissions
+from support import CODE, NOCHA, NOTES, TMP, jobs, make_job
 import gather
 import landlock
 import netproxy
@@ -52,16 +51,14 @@ class Confined(unittest.TestCase):
         self.go(f"import subprocess\nsubprocess.Popen({mark.split()!r}, start_new_session=True)\nprint('x')")
         self.assertNotIn(mark, subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
 
-    def test_notes_reads_only_the_jobs(self):
-        for d, text in (("Garden", "basil"), ("Private", "secret")):
-            (NOTES / d).mkdir(exist_ok=True)
-            (NOTES / d / "a.md").write_text(text)
-        kw = {"read": ', "notes:Garden"', "data/old.md": "before"}
+    def test_notes_reads_all_my_notes_and_nothing_of_nochas(self):
+        (NOTES / "Garden").mkdir(exist_ok=True)
+        (NOTES / "Garden/a.md").write_text("basil")
+        kw = {"data/old.md": "before"}
         read = lambda p: f"print(pathlib.Path({str(p)!r}).read_text())"  # noqa: E731
         self.assertIn("basil", self.tries(read(NOTES / "Garden/a.md"), "notes", **kw))
         self.assertIn("before", self.tries(read(NOCHA / "jobs/gathers/data/old.md"), "notes", **kw))
-        for p in (NOTES / "Private/a.md", NOCHA / "nocha.toml"):
-            self.assertIn("no: PermissionError", self.tries(read(p), "notes", **kw))
+        self.assertIn("no: PermissionError", self.tries(read(NOCHA / "nocha.toml"), "notes", **kw))
 
     def test_web_reads_no_notes_nor_results(self):
         (NOTES / "Garden").mkdir(exist_ok=True)
@@ -212,7 +209,6 @@ class Settings(unittest.TestCase):
     def test_what_job_toml_may_say(self):
         self.assertEqual(job(uses="web").gather, "web")
         for toml, files, why in ((TOML.format(uses="both", web="true", read=""), {"gather.py": "1"}, 'gather is "web" or "notes"'),
-                                 (TOML.format(uses="web", web="false", read=""), {"gather.py": "1"}, "rules don't have it"),
                                  (TOML.format(uses="web", web="true", read=""), {}, "no gather.py"),
                                  (TOML.format(uses="web", web="true", read=""), {"gather.py": "1", "prepare": "1"}, "not both")):
             with self.assertRaisesRegex(jobs.JobError, why):
@@ -222,9 +218,6 @@ class Settings(unittest.TestCase):
         for place in ("job:gather", "job:gather.py"):
             with self.assertRaisesRegex(jobs.JobError, "own setup"):
                 make_job("gathers", f'label = "G"\n[rules]\nread = ["job"]\nwrite = ["{place}"]\n')
-
-    def test_said_with_its_access(self):
-        self.assertIn("none of your notes", permissions.access(job(uses="web"))[-1]["text"])
 
 
 if __name__ == "__main__":

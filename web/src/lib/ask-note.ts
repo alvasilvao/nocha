@@ -24,12 +24,3 @@ export const linkable = (id: string) => !!id && !/[[\]|#\n\r]/.test(id)
 
 /** The question as it's posted: what it's about, then my words. */
 export const aboutNote = (id: string, text: string) => `About [[${id}]]\n\n${text}`
-
-/** What an agent's DM may do with a note, by its access in words (server/agents.server.ts DmAccess: "Daily/, Trips/"). */
-export function reachOf(dm: { all_notes: boolean; reads: string; writes: string } | null, noteId: string) {
-  if (!dm) return { reads: false, writes: false }
-  // A place may be a folder or one note, each written with a / after it.
-  const inside = (words: string) =>
-    words === 'all your notes' || words.split(/(?<=\/), /).some((place) => place && `${noteId}.md/`.startsWith(place))
-  return { reads: dm.all_notes || inside(dm.reads), writes: inside(dm.writes) }
-}

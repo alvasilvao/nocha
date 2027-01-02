@@ -47,7 +47,8 @@ class VaultRules(unittest.TestCase):
 
     def test_a_jobs_setup_stays_read_only_when_it_may_write_its_folder(self):
         job = make_job("whole", '[rules]\nwrite = ["job"]\n', {"prompt.md": "p", "pages.py": "x"})
-        kept = runner.protected(permissions.writable(job))
+        self.assertNotIn(job.dir, permissions.writable(job))  # not given whole, whatever its rules say
+        kept = runner.protected([job.dir])
         for n in ("pages.py", "scripts.txt", "job.toml", "prompt.md", "instructions.md", "prepare", "after", "scripts", ".git", ".claude"):
             self.assertIn(job.dir / n, kept)
 
@@ -73,54 +74,16 @@ class JobRules(unittest.TestCase):
     def test_a_scheduled_run_gets_its_jobs_rules_only(self):
         allow, deny = settings_of(runner.run_rules(self.job.dir))
         ours, none = permissions.tool_rules(self.job)
-        self.assertEqual((allow, deny), (ours, [*none, NO_ARTICLES]))
+        self.assertEqual((allow, deny), (ours, [*none, *(f"Edit(/{NOTES}/{p})" for p in KEPT), NO_ARTICLES]))
 
-    def test_a_reply_writes_only_what_its_given_and_never_what_the_vault_refuses(self):
+    def test_a_reply_writes_the_notes_and_what_its_given_of_the_job(self):
         d = self.job.dir
-        allow, deny = settings_of(runner.run_rules(d, writable=[d / "prompt.md", d / "scratch"], vault=NOTES))
+        allow, deny = settings_of(runner.run_rules(d, writable=[d / "prompt.md", d / "scratch"], may=access.thread(self.job)))
         self.assertNotIn(f"Edit(/{d}/data/**)", allow)  # its results aren't a reply's to change
-        self.assertIn(f"Edit(/{d}/prompt.md)", allow)
-        self.assertIn(f"Edit(/{d}/scratch/**)", allow)
-        self.assertIn("WebSearch", allow)  # what it may do besides writing stays
-        self.assertNotIn(f"Edit(/{NOTES}/**)", allow)  # it has the web: not the vault's allow rules
-        self.assertEqual(deny, [*(f"Edit(/{NOTES}/{p})" for p in ("Jobs/**", *KEPT)), NO_ARTICLES])
-
-    def test_a_reply_has_no_web_when_its_job_has_none_whatever_the_vault_allows(self):
-        vault_rules()
-        offline = make_job("offline", '[rules]\nweb = false\nread = ["job"]\nwrite = ["job:data"]\n', {"prompt.md": "p"})
-        allow, _ = settings_of(runner.run_rules(offline.dir, writable=[offline.dir / "prompt.md"], vault=NOTES))
-        self.assertFalse({"WebSearch", "WebFetch"} & set(allow))
-        self.assertIn(f"Edit(/{NOTES}/**)", allow)  # the vault's other rules stay
-        # A job with the web keeps it, and gets none of what the vault allows; Claude in Nocha has the vault's.
-        allow, _ = settings_of(runner.run_rules(self.job.dir, writable=[], vault=NOTES))
-        self.assertIn("WebFetch", allow)
-        self.assertNotIn(f"Edit(/{NOTES}/**)", allow)
-        self.assertIn("WebSearch", settings_of(runner.run_rules(NOTES))[0])
-
-    def test_a_thread_of_a_web_job_sees_only_its_jobs_notes(self):
-        self.addCleanup(shutil.rmtree, NOTES / "Jobs", True)
-        for d in ("Study", "Plans", "Private"):
-            (NOTES / d).mkdir(exist_ok=True)
-            self.addCleanup(shutil.rmtree, NOTES / d, True)
-        rules = '[rules]\nweb = {}\nread = ["job", "notes:Study"]\nwrite = ["job:data", "notes:Plans"]\n'
-        web = make_job("webby", rules.format("true"), {"prompt.md": "p"})
-        may = access.thread(web)
-        write, keep, read = may.write, may.keep, may.read
-        home = permissions.home_notes(web)
-        self.assertTrue(home.is_dir())
-        self.assertEqual(write, [NOTES / "Plans"])  # its own Notes/ is in Jobs/, which the vault keeps from edits
-        self.assertEqual(keep, [])
-        self.assertEqual(sorted(read), sorted([NOTES / "Plans", home, NOTES / "Study"]))
-        # Without the web: the vault, by its own rules.
-        offline = make_job("offline", rules.format("false"), {"prompt.md": "p"})
-        may = access.thread(offline)
-        self.assertEqual((may.write, may.keep, may.read), ([NOTES], [NOTES / n for n in ("Jobs", ".claude", ".git", ".obsidian")], [NOTES]))
-        # A Notes/ that's a link elsewhere isn't followed.
-        home.rmdir()
-        home.symlink_to(NOTES / "Private")
-        with self.assertRaises(jobs.JobError):
-            access.thread(web)
-
+        for rule in (f"Edit(/{d}/prompt.md)", f"Edit(/{d}/scratch/**)", "WebSearch", f"Edit(/{NOTES}/**)"):
+            self.assertIn(rule, allow)
+        for p in ("Jobs/**", *KEPT):
+            self.assertIn(f"Edit(/{NOTES}/{p})", deny)
 
 def fake_pi(folder, script):
     """A stand-in for Pi: a shell script in folder, made the one runner runs."""

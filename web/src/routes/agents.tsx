@@ -19,7 +19,7 @@ import { reset } from '#/lib/swipe'
 import { cn } from '#/lib/utils'
 
 // The agents (server/agents.server.ts). At first only the agents, each a row with DM. Clicked, an
-// agent opens and shows who it is, its limits and its jobs: every job with its times, its next and last run, and
+// agent opens and shows who it is and its jobs: every job with its times, its next and last run, and
 // what can be changed here (on or paused, its times, its agent, Run now, Edit, Delete); its log and
 // prompt when opened. Show all jobs opens every agent, with today's runs first. On top, Ask Nocha: a new thread with it, beside the list (agents.$thread.tsx),
 // where it works out whether what I want takes an agent, a job or several (lib/dm_actions.py).

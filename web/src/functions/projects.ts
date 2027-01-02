@@ -66,7 +66,7 @@ export const getProjectHome = createServerFn({ method: 'GET' })
 
 export const saveProjectSettings = createServerFn({ method: 'POST' })
   .validator((data: ProjectSettings) => {
-    if (!Number.isSafeInteger(data?.id) || typeof data.web !== 'boolean' || typeof data.write !== 'boolean') throw new Error('Invalid project settings')
+    if (!Number.isSafeInteger(data?.id)) throw new Error('Invalid project settings')
     for (const key of ['name', 'agentName', 'description', 'instructions', 'icon', 'version'] as const)
       if (typeof data[key] !== 'string') throw new Error('Missing project settings')
     return data

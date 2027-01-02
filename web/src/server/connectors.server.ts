@@ -1,9 +1,5 @@
 // Settings → Connectors: the MCP servers jobs may use. bin/connector (lib/connectors.py) asks them and keeps what
 // they have in connectors.json; the key is kept here, with Nocha's keys (KEYS), and never goes back to the browser. Server only.
-import fs from 'node:fs'
-import path from 'node:path'
-import { ROOT } from '#/server/paths.server'
-import type { Reach } from '#/lib/reach'
 import { runBin } from '#/server/bin.server'
 import { checkKey, setEnv } from '#/server/voice-key.server'
 
@@ -76,20 +72,4 @@ export function signInSaid(): { ok: boolean; text: string } | null {
   const s = g.__nochaSignInSaid
   delete g.__nochaSignInSaid
   return s && Date.now() - s.at < 5 * 60_000 ? { ok: s.ok, text: s.text } : null
-}
-
-/** The connectors' names by id, read from their file: for the pages that only name them. */
-function names(): Map<string, string> {
-  try {
-    const all = JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors.json'), 'utf8')) as { id: string; name: string }[]
-    return new Map(all.map((c) => [c.id, c.name]))
-  } catch {
-    return new Map() // none yet
-  }
-}
-
-/** Rules, or limits, as what they reach outside this computer. */
-export function reachOfRules(all: ({ web: boolean; connectors?: string[] } | null)[]): Reach[] {
-  const known = names()
-  return all.map((r) => ({ web: !!r?.web, connectors: (r?.connectors ?? []).map((id) => ({ id, name: known.get(id) ?? id, there: known.has(id) })) }))
 }

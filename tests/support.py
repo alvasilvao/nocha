@@ -57,26 +57,6 @@ git("config", "user.name", "Tests")
 git("config", "user.email", "tests@localhost")
 
 
-def _restoring_limits(run):
-    """Each test leaves the default agent's limits as it found them (fit_agent widens them, some narrow them): every job
-    without an agent of its own, and its threads, go by them, also in the next test file."""
-    def wrapped(self, result=None):
-        f = NOCHA / "agents" / "nocha" / "limits.toml"
-        before = f.read_bytes() if f.is_file() else None
-        try:
-            return run(self, result)
-        finally:
-            if before is None:
-                f.unlink(missing_ok=True)
-            else:
-                f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_bytes(before)
-    return wrapped
-
-
-unittest.TestCase.run = _restoring_limits(unittest.TestCase.run)
-
-
 def script(name):
     """A script in bin/ (no .py) as a module, e.g. script("bot-reply")."""
     path = CODE / "bin" / name
@@ -86,10 +66,9 @@ def script(name):
     return module
 
 
-def make_job(name, toml, files=None, load=True, fit=True):
+def make_job(name, toml, files=None, load=True):
     """jobs/<name>/ with this job.toml and these files ({"prompt.md": "…"}); the job, read (load=False:
-    just the folder, for a job.toml that's meant to be refused). fit: its agent's limits (limits.toml)
-    are widened to hold its rules, so a test about something else needn't set them (fit=False: as they are)."""
+    just the folder, for a job.toml that's meant to be refused)."""
     d = NOCHA / "jobs" / name
     if d.exists():
         shutil.rmtree(d)
@@ -98,22 +77,7 @@ def make_job(name, toml, files=None, load=True, fit=True):
     for rel, text in (files or {}).items():
         (d / rel).parent.mkdir(parents=True, exist_ok=True)
         (d / rel).write_text(text)
-    if fit:
-        fit_agent(d)
     return jobs.load(name) if load else d
-
-
-def fit_agent(d):
-    """Widens the job's agent's limits to hold its rules (nothing if its job.toml doesn't read)."""
-    try:
-        j = jobs.from_manifest(d, (d / "job.toml").read_text())
-        a = agents.load_agent(j.agent)
-        lim = agents.limits(a)
-    except jobs.JobError:
-        return
-    if permissions.beyond(j.rules, lim):
-        a.dir.mkdir(parents=True, exist_ok=True)
-        (a.dir / agents.LIMITS_FILE).write_text(permissions.limits_toml(permissions.widened(lim, j.rules)))
 
 
 def vault_rules(*read_only):

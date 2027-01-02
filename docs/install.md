@@ -236,7 +236,7 @@ Nocha, and never by itself.
                                           # nor a folder it was before
 
   [conversations]                         # threads and DMs (optional; the default)
-  read_only = ["{jobs}"]                  # folders they may read but not change, e.g. ["{jobs}", "Archive", "Study"]
+  read_only = []                          # folders they may read but not change, e.g. ["Archive"]
   ```
   `reply` is a command with three subcommands: `start <unit> <max-seconds> <spec-file>`, `stop <unit>`
   and `running <unit>` (prints its state, exits 0 while it runs). The default, `bin/nocha-reply`, answers
@@ -252,8 +252,8 @@ Nocha, and never by itself.
   `bin/nocha restart` after a change. If `[conversations]` names one of these
   folders by its own name rather than as `{jobs}`, change it there too. `bin/nocha exec bin/nocha-config` prints what Nocha uses.
 - **What a conversation may do in your notes** (a thread, a DM) is in `nocha.toml`'s `[conversations]`: it may read and change
-  them all, except the folders in `read_only`. Threads' notes, `.channel` tags and the `.claude/`, `.git/` and
-  `.obsidian/` folders are never its to change. The web is as the agent or job allows.
+  them all, except any folder in `read_only`. Threads' notes, `.channel` tags and the `.claude/`, `.git/` and
+  `.obsidian/` folders are never its to change.
   How the notes are laid out and what an answer may change is in Settings → Instructions: change it there and your text
   is kept as `instructions.md` in the data folder, in place of Nocha's default. An `AGENTS.md` at the top of your notes is followed too.
 - Each job is a folder in the data folder's `jobs/<name>/` with a `job.toml` ([Write a job](writing-a-job.md)).

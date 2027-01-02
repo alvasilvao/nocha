@@ -19,12 +19,6 @@ function job(name: string, files: Record<string, string>) {
 }
 
 beforeAll(() => {
-  // Nocha, these jobs' agent, may let them do all of this (lib/jobs.py: a job past its agent's limits isn't read).
-  fs.mkdirSync(path.join(ROOT, 'agents', 'nocha'), { recursive: true })
-  fs.writeFileSync(
-    path.join(ROOT, 'agents', 'nocha', 'limits.toml'),
-    'web = true\nagents = true\nshell = true\nread = ["job", "notes"]\nwrite = ["job", "notes"]\ncommands = ["video-search"]\n',
-  )
   const now = Date.now()
   for (const [id, folder] of [
     ['football', 'Jobs/Football'],
@@ -106,7 +100,7 @@ describe('describeRules', () => {
 })
 
 describe('channelAbout', () => {
-  it('a job.toml job: its rules in plain words, enforced', async () => {
+  it('a job.toml job: what it can reach, in plain words', async () => {
     const about = await channelAbout('cycling')
     expect(about?.jobs).toMatchObject([
       {
@@ -115,12 +109,12 @@ describe('channelAbout', () => {
         how: 'posts',
         replyFiles: ['prompt.md', 'job.toml'],
         timer: { when: ['22:00'] },
-        runRules: { web: true, agents: true, anyCommand: true, reads: ['its folder', 'notes: Study/'], writes: ['data/', 'notes: Study/'] },
+        runRules: { web: true, agents: true, anyCommand: true, reads: ['its folder', 'your notes'], writes: ['data/', 'your notes'] },
       },
     ])
   })
 
-  it('a job’s channel: the job posts there, with only the commands it names', async () => {
+  it('a job’s channel: the job posts there, with Nocha’s tools and no other command', async () => {
     const about = await channelAbout('football')
     expect(about?.kind).toBe('jobs')
     expect(about?.jobs).toMatchObject([
@@ -128,7 +122,7 @@ describe('channelAbout', () => {
         job: 'football',
         label: '⚽ Football',
         how: 'posts',
-        runRules: { web: true, anyCommand: false, commands: ['video-search'], writes: ['data/'] },
+        runRules: { web: true, anyCommand: false, commands: ['note', 'page', 'video-search'], writes: ['data/', 'your notes'] },
         replyFiles: ['prompt.md', 'job.toml'],
         timer: { when: ['07:00'] },
       },
@@ -143,8 +137,8 @@ describe('channelAbout', () => {
 
   it('the Journal: a job that replies under its notes, and what any conversation may do in the notes', async () => {
     const about = await channelAbout('daily')
-    expect(about?.jobs).toMatchObject([{ job: 'daily-review', how: 'thread', under: 'Daily/{date}', runRules: { writes: ['data/'] } }])
-    expect(about?.vaultRules).toMatchObject({ web: true, writes: ['your notes'], except: ['Jobs/', 'any Threads', 'any .channel', '.claude/', '.git/', '.obsidian/'], commands: ['note'] })
+    expect(about?.jobs).toMatchObject([{ job: 'daily-review', how: 'thread', under: 'Daily/{date}', runRules: { writes: ['data/', 'your notes'] } }])
+    expect(about?.vaultRules).toMatchObject({ web: true, writes: ['your notes'], except: ['any Threads', 'any .channel', '.claude/', '.git/', '.obsidian/'], commands: ['note'] })
   })
 
   it('a job made from a template: replies change its prompt, instructions.md and schedule', async () => {

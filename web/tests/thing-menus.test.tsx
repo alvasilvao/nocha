@@ -179,8 +179,8 @@ it('a file in a note has its menu: taken out with Undo, but not from a quote; a 
 })
 
 it('an agent and its job have their menus, and Edit opens the job’s form', async () => {
-  const job = { name: 'football', label: 'Football', icon: '⚽', paused: false, schedule: [], next: null, last: null, result: 'success', post: { kind: 'channel' }, access: [], reach: { web: true, connectors: [] }, instructions: '', ownPrompt: false }
-  const agent = { id: 'scout', label: 'Scout', icon: '🔭', about: '', default: false, soul: '', limits: null, limitsAccess: [], reach: { web: false, connectors: [] }, jobs: [job] }
+  const job = { name: 'football', label: 'Football', icon: '⚽', paused: false, schedule: [], next: null, last: null, result: 'success', post: { kind: 'channel' }, instructions: '', ownPrompt: false }
+  const agent = { id: 'scout', label: 'Scout', icon: '🔭', about: '', default: false, soul: '', jobs: [job] }
   server.getTimerDetail.mockResolvedValue({ prompt: [], log: '' })
   const toggle = vi.fn()
   render(<AgentSection a={agent as never} agents={[agent as never]} now={0} open onToggle={toggle} />)

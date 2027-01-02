@@ -76,25 +76,15 @@ def meanwhile(spec):
                       *(line for h in since for line in (said(h), ""))])
 
 
-def seen_history(spec, hides):
-    """The thread so far as its own bot may see it. One with the web that doesn't see all my notes (hides:
-    Access.hides) isn't told what an agent named with @ said: it may quote any of them, and what pages said
-    could have it sent out."""
-    return [{**h, "text": "(It answered; you can't see it here, as you use the web and it may quote my notes.)"}
-            if hides and h.get("mention") and h.get("who") != "me" else h for h in spec.get("history") or []]
-
-
-def project_context(spec, may):
-    """Point to permitted overviews for this turn. Only the confined runner can read them."""
+def project_context(spec):
+    """Point to the overviews for this turn. Only the confined runner can read them."""
     lines = []
     for project in spec.get("projects") or ():
         ref = "/:" + project["ref"]
         file = NOTES / (project["overview"] + ".md")
         try:
             resolved = file.resolve()
-            allowed = (resolved == file and resolved.is_relative_to(NOTES) and
-                       (may.all_notes or any(resolved.is_relative_to(root.resolve()) for root in may.read)))
-            available = allowed and file.is_file()
+            available = resolved == file and resolved.is_relative_to(NOTES) and file.is_file()
         except (OSError, RuntimeError):
             available = False
         if available:
@@ -108,9 +98,8 @@ def project_context(spec, may):
             "and does not request edits or a change of agent.\n" + "\n".join(lines) + "\n\n")
 
 
-def mention_prompt(spec, may, commands=""):
-    """The prompt of an agent named with @ in a thread (lib/mention-prompt.md). may: its access, by its
-    own limits; commands: commands_text."""
+def mention_prompt(spec, commands=""):
+    """The prompt of an agent named with @ in a thread (lib/mention-prompt.md). commands: commands_text."""
     post = spec.get("post") or {}
     day = time.strftime("%Y-%m-%d", time.localtime((post.get("createdAt") or 0) / 1000))
     lines = [f"The post, by {post.get('name') or 'me'} on {day}:", "", post.get("body", "").strip(), ""]
@@ -128,7 +117,7 @@ def mention_prompt(spec, may, commands=""):
         why, again = ("I mentioned you (@) in a thread in my Nocha, to ask you something there.",
                       "You see only this one message: if you need more from me, ask, and say to mention you again.")
     head = head.replace("{{WHY}}", why).replace("{{AGAIN}}", again)
-    head = (head.replace("{{PLACE}}", dm_place_text(may)).replace("{{EDITABLE}}\n", dm_write_text(may.write) + commands)
+    head = (head.replace("{{PLACE}}", dm_place_text()).replace("{{EDITABLE}}\n", commands)
             .replace("{{AGENT}}\n", spec.get("dmContext") or ""))  # last: its text stays as it is
     return head + "\n".join(lines) + "\n" + rest.replace("{{REPLY}}", spec["text"].strip())
 
@@ -145,30 +134,10 @@ def dm_agent(spec):
     return agent_id if agent_id and agents.agent_exists(agent_id) else None
 
 
-def dm_place_text(may):
-    """For {{PLACE}} in lib/dm-prompt.md: what it sees of my notes, and whether it has the web."""
-    if may.all_notes:
-        where = "its instructions (AGENTS.md) say" if (NOTES / "AGENTS.md").is_file() else "my vault's instructions (given to you with how Nocha works) say"
-        return (f"You're in my notes vault; {where} how it's laid out and what you may change."
-                + ("" if may.web else " You have no web here: if the answer needs it, say so in a line, and that I can "
-                   "ask Nocha in its DM."))
-    seen = ", ".join(f"`{p}/`" for p in may.read)
-    access = "You have the web. Of my notes you see only " if may.web else "You have no web. Of my notes you see only "
-    return (access + (f"these: {seen} (use full paths)" if seen else "none of them")
-            + ". If I ask about others, say in a line that you can't see them here, and that I can mention `@Nocha` in "
-            "this thread, which can.")
-
-
-def dm_write_text(places):
-    """For {{EDITABLE}} in lib/dm-prompt.md: where in the notes a DM may write (its agent's limits)."""
-    vault = NOTES.resolve()
-    where = [f"`{p.resolve().relative_to(vault)}/`" if p.resolve() != vault else "anywhere the vault allows"
-             for p in places if p.resolve().is_relative_to(vault)]
-    if not where:
-        return ("What I gave you (on the Agents page) lets you write no notes: if I ask for one, give its text "
-                "in your answer instead.\n")
-    return (f"What I gave you (on the Agents page) lets you write notes only in: {', '.join(where)} (and your instructions' "
-            "rules still hold there). If a note belongs anywhere else, say so and give its text in your answer.\n")
+def dm_place_text():
+    """For {{PLACE}} in lib/dm-prompt.md: where it is."""
+    where = "its instructions (AGENTS.md) say" if (NOTES / "AGENTS.md").is_file() else "my vault's instructions (given to you with how Nocha works) say"
+    return f"You're in my notes vault, and can read and change all of it; {where} how it's laid out. You have the web."
 
 
 def dm_editable_text(dm_jobs):
@@ -265,15 +234,13 @@ def vault_instructions():
     return head + ("\n\n".join(f.read_text() for f in files) if files else jobs.default_instructions())
 
 
-def notes_instructions(vault, dm=None):
-    """For every answer: how Nocha works (lib/how-nocha-works.md), and how notes do (lib/how-notes-work.md), also where it sees none, as it may still
-    write text for one. vault: with the vault's own rules. dm: the access of a DM or of one named with @,
-    which gets the default rules, but reads an AGENTS.md by itself where it sees the whole vault (unless a
-    CLAUDE.md there wins over it)."""
-    if dm is not None:
-        hidden = any((NOTES / d / "CLAUDE.md").is_file() for d in ("", ".claude"))
-        vault = not jobs.instructions_files(NOTES) or (dm.all_notes and hidden)
-    return "\n\n".join([jobs.how_nocha_works(), jobs.how_notes_work(), *([vault_instructions()] if vault else [])])
+def notes_instructions(vault):
+    """For every answer: how Nocha works (lib/how-nocha-works.md), how notes do (lib/how-notes-work.md), and the vault's own
+    rules. vault: it runs there (a DM, or one named with @), so it reads an AGENTS.md by itself, unless a CLAUDE.md
+    there wins over it."""
+    hidden = any((NOTES / d / "CLAUDE.md").is_file() for d in ("", ".claude"))
+    told = not vault or hidden or not jobs.instructions_files(NOTES)
+    return "\n\n".join([jobs.how_nocha_works(), jobs.how_notes_work(), *([vault_instructions()] if told else [])])
 
 
 def assistant_context():
@@ -291,7 +258,7 @@ def assistant_context():
     return "\n".join(lines) + "\n"
 
 
-NOTES_TEXT = """- My notes: read them when they help. Change them only as my vault's instructions say (given to you
+NOTES_TEXT = """- You have the web, and all my notes: read them when they help. Change them only as my vault's instructions say (given to you
   with how Nocha works), e.g. when I correct something you wrote into a note or ask you to save something: then
   make the correction in the note itself, with the Edit tool and the note's full path.
   You're encouraged to keep what's worth keeping track of that comes up here (an idea, a decision, a fact
@@ -300,30 +267,18 @@ NOTES_TEXT = """- My notes: read them when they help. Change them only as my vau
   can't change a note those instructions let you change without trying it. A refused edit: say so in a line."""
 
 
-def own_notes_text(read, write, web=True, connectors=False):
-    """For {{NOTES}} in lib/reply-prompt.md, in the thread of a job with the web, or of a project agent's
-    (access.thread)."""
-    names = lambda places: ", ".join(f"`{p}/`" for p in places)  # noqa: E731
-    lines = [f"- My notes: {'you use the web' if web else 'you use a connector' if connectors else 'you work in a project'}, so here you see " + (f"only these: {names(read)}." if read else "none of them.")
-             + " If I ask for something in the others, say in a line that this thread can't see them, and that I can mention `@Nocha` here, which can."]
-    lines.append(f"  You may change notes in {names(write)}, when I ask or when something is worth keeping. End with `Changed: [[…]]` "
-                 "listing them." if write else "  You can't change notes from here: if I ask you to save something, give me the text.")
-    return "\n".join(lines)
-
-
-def answer_parts(spec, editable=(), scripts=None, dm_jobs=(), may=None, commands="", notes=NOTES_TEXT, script=""):
+def answer_parts(spec, editable=(), scripts=None, dm_jobs=(), commands="", script=""):
     """What an answer is told besides my message, by the placeholder of its template each goes in, with a
-    few words for what it is. may: a DM's access (dm_access). script: how a job's thread proposes one (gather_plan.thread_text)."""
+    few words for what it is. script: how a job's thread proposes one (gather_plan.thread_text)."""
     if spec.get("agent") != AGENT:
-        return {"{{NOTES}}": ("my notes", notes),
+        return {"{{NOTES}}": ("my notes", NOTES_TEXT),
                 "{{EDITABLE}}": ("what you may change and run", editable_text(editable, scripts) + (f"\n- {commands.strip()}" if commands else "") + (f"\n{script}" if script else ""))}
     # Who's answering: from Nocha (the DM's agent, its jobs and posts), else the default agent.
     who = spec.get("dmContext")
     first = dm_agent(spec) == agents.DEFAULT_AGENT
-    where = dm_write_text(may.write) if may is not None else ""
-    return {"{{PLACE}}": ("what you see", dm_place_text(may) if may is not None else "You're in my notes vault."),
+    return {"{{PLACE}}": ("what you see", dm_place_text()),
             "{{AGENT}}\n": ("who you are, your jobs and their latest posts", who if isinstance(who, str) and who.strip() else assistant_context()),
-            "{{EDITABLE}}\n": ("what you may change and run", where + commands + dm_editable_text(dm_jobs)
+            "{{EDITABLE}}\n": ("what you may change and run", commands + dm_editable_text(dm_jobs)
                               + (dm_actions.actions_text() + gather_plan.dm_text() if first else "") + no_new_text(spec)),
             "{{TIMES}}\n": ("when jobs run", all_times_text(spec))}
 

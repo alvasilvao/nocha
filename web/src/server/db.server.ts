@@ -590,7 +590,7 @@ export function freeProjectRef(db: Database.Database, name: string, folder = '')
 
 /**
  * note_seen, each note as I last saw it, with its text: in state/notes-seen.db, attached, so a query here names it as any
- * other table. Apart, because scripts of jobs with the web may read nocha.db, but never the notes (lib/prepare.py), and
+ * other table. Apart,
  * so the nightly dump has no copy of them. Gone (a restored space)? Every note counts as seen as it is then
  * (notes-new.server.ts seedOnce). True when it took the rows from nocha.db, where they were before.
  */

@@ -10,7 +10,7 @@ channel, the post (thread) id, the job, the session to continue, and my text.
 1. One answer at a time per thread (a lock per thread: a reply sent meanwhile waits), and at most 3
    answers at once (MAX_RUNS lock files in state/claude-slots/). Scheduled jobs don't take a slot:
    the scheduler starts them, with the same limits (lib/runner.py).
-2. Resumes the session in jobs/<job>/ with only the job's own allow list (nothing else is approved) and lib/reply-prompt.md around my text, once: the thread's next replies are only my text, and
+2. Resumes the session in jobs/<job>/ with what the job's agent can reach, as in its DM, and the job's own allow list (access.thread), and lib/reply-prompt.md around my text, once: the thread's next replies are only my text, and
    what changed of it since (told_before; reply_prompt.continued_prompt). If that session is gone (~30 days),
    a fresh conversation gets the post and the thread so far instead.
    Writing: none of the job's own write rules (an answer doesn't touch data/, the job's output), only
@@ -19,8 +19,7 @@ channel, the post (thread) id, the job, the session to continue, and my text.
    scripts/ (its runs use them inside their rules, so they add no power). Never prepare, after or the
    rules: they'd run outside the confinement, or widen it.
    Never in the job's scheduled runs: they read the web, and a page must not rewrite the job.
-   The notes: a conversation with me follows the vault's rules, whichever job it's on, unless that job
-   has the web (then only the notes its job may read: access.thread): its allow and deny lists (nocha.toml's [conversations], anchored to the vault) and its
+   The notes: all of them, within the vault's rules (nocha.toml's [conversations], anchored to the vault), and the vault's
    AGENTS.md (in the prompt, or a new conversation's system prompt: the job's folder isn't the vault, so Pi wouldn't
    read it). A scheduled run follows only its job's rules.
 3. Checks what changed in jobs/<job>/ (data/ and scratch/ aside): a change to any other file is
@@ -34,11 +33,7 @@ Progress goes to Nocha as it happens (/api/thread-status); the transcript to log
 A direct message with an agent (job "claude", spec.agent; the channel `claude` for the default
 agent, dm-<agent> for another): my questions there and my replies on them, answered as that agent
 (spec.dmContext from Nocha: who it is, its instructions, jobs and latest posts). Same steps, but in the notes vault (NOTES_DIR, ~/notes) with its rules (nocha.toml's [conversations],
-allow and deny) narrowed to the agent's limits (agents/<id>/limits.toml): it writes only in its limits'
-notes places and its own DM folder (spec.dmFolder; never where the vault forbids), with the web and the
-vault's commands only as far as its limits go (access.dm, runner.run_rules). It reads the notes its
-limits name. Without all of them it runs in a folder of its own
-(state/dm/<agent>/): the folder a run works in is always readable to it. lib/dm-prompt.md, and 30 min
+allow and deny), and what every agent can reach (access.dm, runner.run_rules). lib/dm-prompt.md, and 30 min
 (Nocha gives its unit RuntimeMaxSec=1800). A question is its own first reply (spec.question):
 no session yet, so a fresh conversation with just the question.
 When I ask, a DM may also change the agent's jobs as a thread under their posts may: their EDITABLE
@@ -86,7 +81,7 @@ from scheduler import BadSchedule  # noqa: E402
 from reply_changes import set_times, settle, snapshot, take_times  # noqa: E402
 from reply_prompt import (  # noqa: E402
     AGENT, answer_parts, commands_text, continued_prompt, dm_agent, mention_prompt, NOTES, notes_instructions,
-    NOTES_TEXT, own_notes_text, project_context, prompt_for, seen_history, told,
+    project_context, prompt_for, told,
 )
 
 LOGS = jobs.LOGS  # the data folder's (NOCHA_HOME)
@@ -208,29 +203,11 @@ def other_jobs_files(own):
 
 
 def dm_access(spec):
-    """For a DM or a mention: what it may reach (access.dm), by its agent's limits (agents/<id>/limits.toml), a DM with its
-    own folder in the vault (spec.dmFolder, from Nocha: DMs/Tutor). Raises JobError when they can't be read."""
+    """For a DM or a mention: what it may reach (access.dm). Raises JobError when its agent can't be read."""
     agent_id = dm_agent(spec)
     if agent_id is None:
         raise jobs.JobError(f"no agent for the DM `{spec.get('channel')}`")
-    if spec.get("mention") is not None:
-        return access.mention(agents.load_agent(agent_id))
-    folder = spec.get("dmFolder")
-    own = []
-    if isinstance(folder, str) and folder and not folder.startswith("/") and ".." not in folder.split("/"):
-        d = NOTES / folder
-        if d.is_dir() and not d.is_symlink():
-            own.append(d)
-    return access.dm(agents.load_agent(agent_id), own)
-
-
-def dm_folder(spec, may):
-    """Where a DM or a mention runs: the vault, or, when it may not read all of it, a folder of its own."""
-    if may.all_notes:
-        return NOTES
-    d = STATE / "dm" / dm_agent(spec)
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    return access.dm(agents.load_agent(agent_id))
 
 
 def post(spec, body, meta):
@@ -383,11 +360,8 @@ def main():
     try:
         may = dm_access(spec) if agent else access.thread(jobs.load(job_dir))
     except (jobs.JobError, OSError, ValueError) as e:
-        fail(spec, reply_id, f"its agent's limits can't be read ({e})" if agent else f"its notes folder can't be used ({e})")
+        fail(spec, reply_id, f"its agent can't be read ({e})")
         return 1
-    if agent:
-        job_dir = dm_folder(spec, may)
-    spec = {**spec, "history": seen_history(spec, may.hides)}
     fresh = not pi.session_exists(session, job_dir)
     # A DM may change its agent's jobs' editable files, and only those (the OS enforces it: confine
     # below). Their locks are held since before this (lock_jobs).
@@ -395,16 +369,16 @@ def main():
     if mention:  # its own limits, as in its DM; its jobs aren't changed from here
         dm_files = []
         rules = runner.run_rules(job_dir, may=may, seen=seen_files)
-        prompt = mention_prompt(spec, may, commands_text(rules))
+        prompt = mention_prompt(spec, commands_text(rules))
     elif agent:  # an agent in a DM writes notes, within the vault's rules
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
         if dm_agent(spec) == agents.DEFAULT_AGENT:
             seen_files += other_jobs_files({name for name, *_ in dm_jobs})
             seen_files += [d / jobs.GATHER for _, d, *_ in dm_jobs if (d / jobs.GATHER).is_file() and not (d / jobs.GATHER).is_symlink()]
         rules = runner.run_rules(job_dir, also=dm_files, may=may, seen=seen_files)
-        parts = answer_parts(spec, dm_jobs=dm_jobs, may=may, commands=commands_text(rules))
+        parts = answer_parts(spec, dm_jobs=dm_jobs, commands=commands_text(rules))
         run_state["dm"] = [(name, d, editable, w, snapshot(d, w, editable)) for name, d, editable, w in dm_jobs]
-    else:  # a job's thread: its allow list, writing only its EDITABLE files and its work places
+    else:  # a job's thread: its allow list and its agent's, writing in the job only its EDITABLE files and its work places
         editable = editable_files(job_dir)
         this = jobs.load(job_dir)
         work = permissions.work_places(this)
@@ -412,13 +386,11 @@ def main():
         if scripts:
             scripts.mkdir(exist_ok=True)  # Landlock grants only what exists
         extra = [scripts] if scripts else []
-        rules = runner.run_rules(job_dir, writable=editable + extra + work + ([] if may.by_vault else may.write), vault=NOTES, seen=seen_files,
-                                 only=None if may.by_vault else may.read)
+        rules = runner.run_rules(job_dir, writable=editable + extra + work, may=may, seen=seen_files)
         parts = answer_parts(spec, editable, scripts, commands=commands_text(rules),
-                             notes=NOTES_TEXT if may.by_vault else own_notes_text(may.read, may.write, may.web, may.connectors),
                              script=gather_plan.thread_text(this))
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
-    system = notes_instructions(vault=not agent and may.by_vault, dm=may if agent else None)
+    system = notes_instructions(vault=agent)
     # What this conversation has been told, to tell it only what changed. Gone while it's answered: after
     # an answer that failed, or was stopped, it's told all of it again.
     kept = STATE / "replies" / f"thread-{thread_id}.told.json"
@@ -428,7 +400,7 @@ def main():
         kept.unlink(missing_ok=True)
         prompt = (prompt_for(spec, True, parts=parts) if fresh
                   else continued_prompt(spec, parts, system, before, resent=False))
-    prompt = project_context(spec, may) + prompt
+    prompt = project_context(spec) + prompt
     LOGS.mkdir(exist_ok=True)
     transcript = LOGS / f"{job}-reply-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     print(f"reply {reply_id} in thread {thread_id} ({job}): {'fresh' if fresh else 'resuming ' + session}", flush=True)
@@ -442,7 +414,8 @@ def main():
     with nocha_client.writer_session(dm if agent else job, "agent" if agent else "reply", may.write):
         # It reads what `may` says of the vault and, in a job's thread, what the job may read. The web as
         # public addresses only (lib/netproxy.py), never Nocha.
-        read = [*may.read, *dm_files, *seen_files] if agent else [*may.read, *seen_files, job_dir, *permissions.readable(this)]
+        programs = runner.program_places([c.split()[0] for c in may.limits.commands if not (jobs.BIN / c.split()[0]).is_file()])
+        read = [*may.read, *dm_files, *seen_files, *programs] if agent else [*may.read, *seen_files, *programs, job_dir, *permissions.readable(this)]
         sid, ok, answer = runner.run(prompt, job_dir, transcript, rules=rules, system=system,
                                          resume=None if fresh else session,
                                          on_step=lambda text: status(reply_id, "step", text), timeout=max(60, left),

@@ -22,8 +22,6 @@ export function NewProject({ folders, parent = 'Projects', agentIds, initial = '
   const [description, setDescription] = useState('')
   const [existing, setExisting] = useState(initial)
   const [instructions, setInstructions] = useState(projectInstructions)
-  const [web, setWeb] = useState(true)
-  const [write, setWrite] = useState(true)
   const [remember, setRemember] = useState(true)
   const [sidebar, setSidebar] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -32,7 +30,7 @@ export function NewProject({ folders, parent = 'Projects', agentIds, initial = '
     if (saving) return
     setSaving(true)
     try {
-      const result = await newProject({ data: { name, agentName, icon, description, existing, instructions, web, write, sidebar, remember: write && remember } })
+      const result = await newProject({ data: { name, agentName, icon, description, existing, instructions, sidebar, remember } })
       close()
       void router.invalidate().then(() => router.navigate(projectLink(result.id))).catch((e) => failed(e, 'Project created but could not open it'))
     } catch (e) {
@@ -71,11 +69,8 @@ export function NewProject({ folders, parent = 'Projects', agentIds, initial = '
             <textarea aria-label="Agent instructions" className={field} rows={5} value={instructions} maxLength={3000} onChange={(e) => setInstructions(e.target.value)} />
           </details>
           <div className="space-y-2 rounded-lg bg-muted p-3">
-            <p>The agent can read this folder and its own DMs.</p>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} /> Allow web access</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} /> Allow edits to project notes</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={write && remember} disabled={!write} onChange={(e) => setRemember(e.target.checked)} /> Remember decisions across chats</label>
-            {write && remember && <p className="text-xs text-muted-foreground">The agent keeps confirmed decisions and preferences in a new, editable memory note.</p>}
+            <label className="flex items-center gap-2"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember decisions across chats</label>
+            {remember && <p className="text-xs text-muted-foreground">The agent keeps confirmed decisions and preferences in a new, editable memory note.</p>}
           </div>
           <label className="flex items-center gap-2"><input type="checkbox" checked={sidebar} onChange={(e) => setSidebar(e.target.checked)} /> Show as a sidebar section</label>
           {error && <p role="alert" className="text-destructive">{error}</p>}

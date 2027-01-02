@@ -65,6 +65,6 @@ export async function projectHome(id: number, query = '', limit = 50) {
     project, notes, todos, overview, problems: projectProblems(project),
     conversations: conversations(project, info?.agent.jobs ?? [], query, limit),
     posts: jobPosts(info?.agent.jobs ?? []),
-    settings: info?.settings ?? null, access: info?.agent.dm ?? null,
+    settings: info?.settings ?? null,
   }
 }

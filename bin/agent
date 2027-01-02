@@ -2,26 +2,16 @@
 """Agents and their jobs, changed from the Agents page (or the shell): every change is checked with the
 job reader (lib/jobs.py) and committed in the data folder, as a thread's change to a job is.
 
-    agent list                          JSON: {"agents": [{id, label, icon, about, default, soul, limits, limitsAccess, dm, jobs}],
-                                        "errors", "rule", "why", "situations", "gaps"} (lib/access.py, in words)
-    agent new --label TEXT [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME] [--id ID]
+    agent list                          JSON: {"agents": [{id, label, icon, about, default, soul, jobs}],
+                                        "errors", "rule", "why", "can", "cant", "gaps"} (lib/access.py, in words)
+    agent new --label TEXT [--icon EMOJI] [--about TEXT] [--soul TEXT] [--model NAME] [--id ID]
                                         makes agents/<id>/ (the id from the label); prints {"id": …}
                                         --id: a deleted agent's, to have its name and its DM again
-    agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--soul TEXT] [--limits JSON] [--model NAME]
+    agent edit <id> [--label TEXT] [--icon EMOJI] [--about TEXT] [--soul TEXT] [--model NAME]
                                         --model: for its provider; those chosen for others are kept. "": the default
-                                        --dm "": its DM has what its limits say, and no longer keeps less from before (lib/access.py)
                                         the default agent (nocha) too: its agent.toml is made then.
-                                        --limits replaces its limits.toml; its jobs go without what it no longer has
-                                        --folder FROM --folder-to TO: a project's folder moves, so its
-                                        jobs' rules that name FROM, or a folder in it, name TO from now on
-    agent needs <id> --rules JSON       what those rules ask for past the agent's limits: {"beyond": [words]}
-                                        (<id> -: past a new agent's limits, DEFAULT_LIMITS)
-    agent loses <id> --limits JSON      what its jobs would go without under those limits: {"loses": [{job, label, what: [words]}]}
-    agent widen <id> --rules JSON       adds to its limits what those rules need (Agents page, after I confirm)
     agent delete <id>                   its jobs go to the default agent; the default can't be deleted
-    agent move <job> <agent>            the job to another agent, with what that one can reach; prints {"held": [what it goes without]}
-    agent upgrade-access                once per data folder (docker/start): what had its own rule before an agent's access was
-                                        also its DM's and its jobs' keeps it, so nothing gets more by itself
+    agent move <job> <agent>            the job to another agent
     agent pause <job> | resume <job>    keeps its times; a paused job doesn't run on them
     agent schedule <job> [TIME...]      its times (job.toml's schedule; none: off), checked as bin/job-schedule does
     agent timezone <job> [NAME]         the time zone its times are in, whatever mine is (none: mine)
@@ -49,15 +39,13 @@ import agent_names  # noqa: E402
 import access  # noqa: E402
 import jobs  # noqa: E402
 import agents  # noqa: E402
-import permissions  # noqa: E402
 import runlog  # noqa: E402
 import scheduler  # noqa: E402
 
 BY = "Agents page"  # who asked, in the commits (--from)
 MAX_LABEL, MAX_ABOUT, MAX_SOUL = 40, 200, 6000
 MAX_TEXT = 20000  # a job's instructions.md, or its prompt.md
-SOUL_HEAD = """<!-- Who this agent is: every run of its jobs reads it first. Words, not permissions: what it
-can reach is limits.toml. Changed on the Agents page, or by hand; a thread never changes it. -->
+SOUL_HEAD = """<!-- Who this agent is: every run of its jobs reads it first. Changed on the Agents page, or by hand; a thread never changes it. -->
 """
 
 
@@ -125,14 +113,6 @@ def clean_line(s, n, what):
     return s
 
 
-def parse_rules(text, where):
-    try:
-        m = json.loads(text)
-    except json.JSONDecodeError:
-        raise Refused(f"{where} is JSON, e.g. {{\"web\": true, \"read\": [\"job\"]}}") from None
-    return permissions.rules_from(m, where, jobs.AGENTS)
-
-
 def new_models(models, model, using):
     """The models with this one chosen for its provider ("": the default, on `using`)."""
     model = model.strip()
@@ -141,63 +121,10 @@ def new_models(models, model, using):
     return jobs.with_model(models, model, using)
 
 
-def write_limits(agent_id, lim):
-    """agents/<id>/limits.toml."""
-    f = jobs.AGENTS / agent_id / agents.LIMITS_FILE
-    f.parent.mkdir(parents=True, exist_ok=True)
-    jobs.write_whole(f, permissions.limits_toml(lim))
-    return f
-
-
-def loses(agent, lim):
-    """What the agent's jobs have now and wouldn't under `lim`, in words. A job without [rules] has what the agent has: the page
-    says that already."""
-    out, now = [], agents.limits(agent)
-    for j in jobs_of(agent.id, strict=True):
-        what = permissions.beyond(permissions.within(j.rules, now), lim) if j.own_rules else []
-        if what:
-            out.append({"job": j.name, "label": j.label, "what": what})
-    return out
-
-
-UPGRADED = "access-upgraded"  # in state/
-
-
-def upgrade_access():
-    """From when a job without [rules] could do nothing, and an agent's DM kept the web or all the notes when it had both:
-    written down, so that neither gets more by itself. Returns the files changed."""
-    done = jobs.STATE / UPGRADED
-    if done.exists():
-        return []
-    files = []
-    for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
-        f = d / jobs.MANIFEST
-        try:
-            text = f.read_text()
-            if not jobs.is_job(d) or "rules" in jobs.tomllib.loads(text):
-                continue
-        except (OSError, ValueError):  # one that doesn't read didn't run either
-            continue
-        jobs.write_whole(f, text.rstrip("\n") + "\n\n[rules]  # nothing; without this table it could do what its agent can\nread = []\n")
-        files.append(f)
-    for a in agents.all_agents():
-        try:
-            lim = agents.limits(a)
-        except jobs.JobError:
-            continue
-        if not a.dm and not a.default and lim.web and permissions.all_notes(lim):
-            f = a.dir / agents.AGENT_FILE
-            jobs.write_whole(f, jobs.with_key(f.read_text(), "dm", jobs.toml_text("notes")))
-            files.append(f)
-    done.parent.mkdir(parents=True, exist_ok=True)
-    done.write_text("")
-    return files
-
-
 def write_agent(agent_id, *args, **kw):
     """_write_agent, or nothing: refused halfway, every file is put back."""
     d = jobs.AGENTS / agent_id
-    files = [d / n for n in (agents.AGENT_FILE, agents.SOUL_FILE, agents.LIMITS_FILE, "instructions.md")]
+    files = [d / n for n in (agents.AGENT_FILE, agents.SOUL_FILE, "instructions.md")]
     before = {f: f.read_bytes() if f.is_file() else None for f in files}
     try:
         return _write_agent(agent_id, *args, **kw)
@@ -210,9 +137,8 @@ def write_agent(agent_id, *args, **kw):
         raise
 
 
-def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=None, had=None):
-    """agents/<id>/agent.toml (soul.md and limits.toml when given): the fields given, the rest kept. had: what each of its
-    jobs went without before its folder moved (held): one that would now go without more is refused."""
+def _write_agent(agent_id, label, icon, about, soul, model=None):
+    """agents/<id>/agent.toml (and soul.md, when given): the fields given, the rest kept."""
     d = jobs.AGENTS / agent_id
     cur = agents.load_agent(agent_id) if agents.agent_exists(agent_id) else None
     label = clean_line(label, MAX_LABEL, "A name") if label is not None else (cur.label if cur else "")
@@ -223,15 +149,11 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
     models = cur.models if cur else ()
     if model is not None:
         models = new_models(models, model, jobs.in_use())
-    dm = dm if dm is not None else (cur.dm if cur else "")
-    if dm not in agents.DM_KEEPS:
-        raise Refused("--dm is empty, or as it was")
     d.mkdir(parents=True, exist_ok=True)
     (d / agents.AGENT_FILE).write_text(
         f"# The agent {agent_id}: who its jobs post as (lib/jobs.py reads it; bin/agent changes it).\n"
         f"label = {jobs.toml_text(label)}\nicon = {jobs.toml_text(icon or '🤖')}\nabout = {jobs.toml_text(about)}\n"
-        + (f"model = {jobs.models_toml(models)}\n" if models else "")
-        + (f"dm = {jobs.toml_text(dm)}\n" if dm else ""))
+        + (f"model = {jobs.models_toml(models)}\n" if models else ""))
     files = [d / agents.AGENT_FILE]
     # Nocha's own default, sent back as it was: not written down, so a later default still reaches it.
     if soul is not None and not (agent_id == agents.DEFAULT_AGENT and soul.strip() == agents.DEFAULT_SOUL
@@ -245,22 +167,17 @@ def _write_agent(agent_id, label, icon, about, soul, lim=None, model=None, dm=No
         if old.is_file():
             old.unlink()
             files.append(old)
-    if lim is not None:
-        files.append(write_limits(agent_id, lim))
-    for j in jobs_of(agent_id, strict=True) if had is not None else []:
-        if more := [x for x in jobs.fit(j).held if x not in had.get(j.name, ())]:
-            raise Refused(f"jobs/{j.name} still needs {', '.join(more)}: change its job.toml first")
     agents.load_agent(agent_id)  # reads back
     return files
 
 
-def jobs_of(agent_id, strict=False):
-    """The agent's jobs; strict: with all their [rules] name, also what the agent doesn't have."""
+def jobs_of(agent_id):
+    """The agent's jobs."""
     out = []
     for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
         if jobs.is_job(d):
             try:
-                j = jobs.from_manifest(d, (d / jobs.MANIFEST).read_text()) if strict else jobs.load(d)
+                j = jobs.load(d)
             except jobs.JobError:
                 continue
             if agents.agent_of(j).id == agent_id:
@@ -278,10 +195,8 @@ def names_agent(d, agent_id):
 
 
 def delete_agent(agent_id):
-    """Its jobs to the default agent, then its folder away. All or nothing: a job that can't go there
-    (one that doesn't read, or has more than the default agent does) is told before any moves; left
-    behind, it would name an agent that's gone and no longer read at all. What its old agent
-    gave it, or kept from it, is written down: the default agent may have more. Returns the jobs moved."""
+    """Its jobs to the default agent, then its folder away. All or nothing: a job that doesn't read is told before any
+    moves; left behind, it would name an agent that's gone. Returns the jobs moved."""
     dirs = [d for d in sorted(jobs.JOBS.iterdir()) if jobs.is_job(d) and names_agent(d, agent_id)] if jobs.JOBS.is_dir() else []
     with contextlib.ExitStack() as locks:
         for d in dirs:
@@ -290,19 +205,10 @@ def delete_agent(agent_id):
         for d in dirs:
             try:
                 now = (d / jobs.MANIFEST).read_text()
-                had = jobs.from_manifest(d, now)
                 text = jobs.with_key(now, "agent", None)
-                has = jobs.fit(had).rules
-                if not had.own_rules or has != had.rules:
-                    text = re.sub(r"(?ms)^\[rules\].*?(?=^\[|\Z)", "", text).rstrip("\n") + "\n\n" + permissions.rules_toml(has)
-                    if jobs.from_manifest(d, text).rules != has:
-                        raise jobs.JobError(f"jobs/{d.name}/{jobs.MANIFEST}: its [rules] can't be written over")
                 job = jobs.from_manifest(d, text)
                 if job.agent != agents.DEFAULT_AGENT:
                     raise jobs.JobError(f"jobs/{d.name}/{jobs.MANIFEST}: its `agent` line can't be taken out")
-                lim = agents.limits(agents.load_agent(agents.DEFAULT_AGENT))
-                if more := permissions.beyond(job.rules, lim):
-                    raise jobs.JobError(f"jobs/{d.name}: has more than {agents.DEFAULT_AGENT} does: {', '.join(more)}")
                 texts[d] = text
             except (jobs.JobError, UnicodeDecodeError) as e:
                 raise Refused(f"{e}. It's this agent's job: fix it or move it first") from None
@@ -373,7 +279,7 @@ def edit_job(name, label=None, icon=None, instructions=None, prompt=None, model=
             if job.legacy_pin:
                 after = jobs.with_key(after, "engine", None)
             if job.pinned and (not model.strip() or jobs.runs_on("pi", models, ()) != model.strip()):
-                raise Refused(f"Its job.toml says engine = \"pi\": change its model there")
+                raise Refused("Its job.toml says engine = \"pi\": change its model there")
             if models != job.models:
                 after = jobs.with_key(after, "model", jobs.models_toml(models))
         writes = {}
@@ -442,53 +348,7 @@ def options(args, names):
     return opts, rest
 
 
-STRINGS = re.compile(r'''"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|#[^\n]*|"(?:[^"\\\n]|\\.)*"|'[^'\n]*\'''')
-
-
-def moved_places(text, old, new):
-    """job.toml with its places in the notes folder `old` in `new` instead; the rest stays as written."""
-    def place(m):
-        s = m[0]
-        if s[0] == "#" or s[:3] in ('"""', "'''"):
-            return s
-        try:
-            said = s[1:-1] if s[0] == "'" else json.loads(s)
-        except json.JSONDecodeError:
-            return s
-        was = f"notes:{old}"
-        return jobs.toml_text(f"notes:{new}{said[len(was):]}") if said == was or said.startswith(was + "/") else s
-    return STRINGS.sub(place, text)
-
-
-@contextlib.contextmanager
-def jobs_moved(agent_id, old, new):
-    """The agent's jobs with their places moved from `old` to `new`, put back if what follows is refused.
-    Yields the files changed."""
-    with contextlib.ExitStack() as stack:
-        files = {}
-        for d in sorted(jobs.JOBS.iterdir()) if jobs.JOBS.is_dir() else []:
-            if not jobs.is_job(d) or not names_agent(d, agent_id):
-                continue
-            stack.enter_context(job_lock(d.name))
-            f = d / jobs.MANIFEST
-            before = f.read_text()
-            after = moved_places(before, old, new)
-            if after == before:
-                continue
-            if runlog.current(d.name):
-                raise Refused(f"{d.name} is running: wait for it to finish, then move the folder")
-            files[f] = (before, after)
-        try:
-            for f, (_, after) in files.items():
-                jobs.write_whole(f, after)
-            yield list(files)
-        except BaseException:
-            for f, (before, _) in files.items():
-                jobs.write_whole(f, before)
-            raise
-
-
-FIELDS = ("--label", "--icon", "--about", "--soul", "--instructions", "--limits", "--model", "--dm")
+FIELDS = ("--label", "--icon", "--about", "--soul", "--instructions", "--model")
 
 
 def soul_opt(opts):
@@ -506,26 +366,17 @@ def main(argv):
         if paths:
             commit(paths, "Use nocha as the default agent id")
         return 0
-    if cmd == "upgrade-access" and not args:
-        if paths := upgrade_access():
-            commit(paths, "Jobs and DMs keep the access they had")
-        return 0
     if cmd == "list" and not args:
         out = []
         for a in agents.all_agents():
-            try:
-                dm = access.dm_words(a)
-            except jobs.JobError:  # its limits don't read (limitsError says why): its DM doesn't answer
-                dm = None
-            out.append({**agents.describe_agent(a), "dm": dm, "jobs": [j.name for j in jobs_of(a.id)]})
+            out.append({**agents.describe_agent(a), "jobs": [j.name for j in jobs_of(a.id)]})
         print(json.dumps({"agents": out, "errors": agents.agent_errors(), "rule": access.RULE, "why": access.WHY,
-                          "situations": access.SITUATIONS, "gaps": access.GAPS}, ensure_ascii=False))
+                          "can": access.CAN, "cant": access.CANT, "gaps": access.GAPS}, ensure_ascii=False))
         return 0
     if cmd == "new":
         opts, rest = options(args, (*FIELDS, "--id"))
         if rest or not opts.get("label", "").strip():
             raise Refused("An agent needs a name")
-        lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else permissions.Rules(**agents.DEFAULT_LIMITS)
         again = opts.get("id")
         base = again or agents.agent_name(opts["label"])
         if again and (not agents.NAME.fullmatch(again) or again in (agents.DEFAULT_AGENT, "assistant")
@@ -538,7 +389,7 @@ def main(argv):
                 agent_id, n = base[:40-len(suffix)] + suffix, n + 1
             (jobs.AGENTS / agent_id).mkdir(parents=True, exist_ok=False)
         try:
-            files = write_agent(agent_id, agent_id, opts.get("icon", "🤖"), opts.get("about", ""), soul_opt(opts), lim, opts.get("model"), opts.get("dm"))
+            files = write_agent(agent_id, agent_id, opts.get("icon", "🤖"), opts.get("about", ""), soul_opt(opts), opts.get("model"))
         except (Refused, jobs.JobError):
             shutil.rmtree(jobs.AGENTS / agent_id, ignore_errors=True)
             raise
@@ -546,57 +397,25 @@ def main(argv):
         print(json.dumps({"id": agent_id}))
         return 0
     if cmd == "edit":
-        opts, rest = options(args, (*FIELDS, "--folder", "--folder-to"))
+        opts, rest = options(args, FIELDS)
         if len(rest) != 1 or not agents.agent_exists(rest[0]):
             raise Refused(f"no agent `{rest[0] if rest else ''}`")
-        lim = parse_rules(opts["limits"], "--limits") if "limits" in opts else None
         old = rest[0]
         if "label" in opts and not opts["label"].strip():
             raise Refused("An agent needs a name")
         name = agents.agent_name(opts["label"]) if "label" in opts else old
-        folder, folder_to = opts.get("folder"), opts.get("folder-to")
-        if bool(folder) != bool(folder_to) or (folder and name != old):
-            raise Refused("--folder goes with --folder-to, and not with a new name")
         with contextlib.ExitStack() as stack:
             moved = []
             if name != old:
                 if old == agents.DEFAULT_AGENT or name in (agents.DEFAULT_AGENT, "assistant"):
                     raise Refused("The default agent is @nocha. Choose a different name for another agent.")
-                for j in jobs_of(old, strict=True):
+                for j in jobs_of(old):
                     stack.enter_context(job_lock(j.name))
                 db, undo = stack.enter_context(agent_names.changes())
                 moved = agent_names.move(db, undo, old, name)
-            had = {j.name: jobs.fit(j).held for j in jobs_of(name, strict=True)} if folder else None
-            changed = stack.enter_context(jobs_moved(name, folder, folder_to)) if folder else []
-            files = write_agent(name, name, opts.get("icon"), opts.get("about"), soul_opt(opts), lim, opts.get("model"), opts.get("dm"), had)
-        commit([*(moved or files), *changed], f"agents/{name}: changed ({BY})")
+            files = write_agent(name, name, opts.get("icon"), opts.get("about"), soul_opt(opts), opts.get("model"))
+        commit(moved or files, f"agents/{name}: changed ({BY})")
         print(json.dumps({"id": name}))
-        return 0
-    if cmd in ("needs", "widen"):
-        opts, rest = options(args, ("--rules",))
-        new = cmd == "needs" and rest == ["-"]
-        if len(rest) != 1 or not (new or agents.agent_exists(rest[0])) or "rules" not in opts:
-            raise Refused(f"agent {cmd} <id> --rules JSON")
-        rules = parse_rules(opts["rules"], "--rules")
-        if new:  # an agent's new limits, against a new agent's: what they'd add
-            print(json.dumps({"beyond": permissions.beyond(rules, permissions.Rules(**agents.DEFAULT_LIMITS)), "agent": ""}))
-            return 0
-        agent = agents.load_agent(rest[0])
-        lim = agents.limits(agent)
-        more = permissions.beyond(rules, lim)
-        if cmd == "needs":
-            print(json.dumps({"beyond": more, "agent": agent.label}, ensure_ascii=False))
-            return 0
-        if more:
-            f = write_limits(agent.id, permissions.widened(lim, rules))
-            commit([f], f"agents/{agent.id}: limits widened: {', '.join(more)} ({BY})")
-        print(json.dumps({"added": more}, ensure_ascii=False))
-        return 0
-    if cmd == "loses":
-        opts, rest = options(args, ("--limits",))
-        if len(rest) != 1 or not agents.agent_exists(rest[0]) or "limits" not in opts:
-            raise Refused("agent loses <id> --limits JSON")
-        print(json.dumps({"loses": loses(agents.load_agent(rest[0]), parse_rules(opts["limits"], "--limits"))}, ensure_ascii=False))
         return 0
     if cmd == "delete" and len(args) == 1:
         agent_id = args[0]
@@ -611,8 +430,7 @@ def main(argv):
         if not agents.agent_exists(agent_id):
             raise Refused(f"no agent `{agent_id}`")
         value = None if agent_id == agents.DEFAULT_AGENT else jobs.toml_text(agent_id)
-        job = change_job(name, "agent", value, lambda x: x.agent == agent_id, f"moved to agent {agent_id}")
-        print(json.dumps({"held": job.held}, ensure_ascii=False))
+        change_job(name, "agent", value, lambda x: x.agent == agent_id, f"moved to agent {agent_id}")
         return 0
     if cmd == "job-edit":
         flags = {a for a in args if a in ("--check", "--moves-notes")}

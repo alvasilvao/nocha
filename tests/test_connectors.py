@@ -12,7 +12,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
-from support import CODE, NOCHA, NOTES, agents, jobs, make_job, permissions
+from support import CODE, NOCHA, NOTES, agents, jobs, make_job
 import access
 import connector_auth
 import connectors
@@ -334,7 +334,7 @@ class InARun(Base):
         job = make_job("issues", TOML, {"prompt.md": "x"})
         rules = runner.run_rules(job.dir)
         cmd, env = pi_run.Pi("openai/x").command(rules, job.dir)
-        self.assertEqual(cmd[cmd.index("--tools") + 1].split(",")[-1], "git-hub__list_issues")
+        self.assertEqual([t for t in cmd[cmd.index("--tools") + 1].split(",") if "__" in t], ["git-hub__list_issues"])
         self.assertEqual(json.loads(env["NOCHA_PI_RULES"])["connectors"], ["git-hub"])
         self.assertNotIn("s3cret", json.dumps([cmd, env]))
         with mock.patch.dict(os.environ, CONNECTOR_GIT_HUB_KEY="s3cret"):
@@ -343,37 +343,34 @@ class InARun(Base):
 
 
 class Rules(Base):
-    def test_within_its_agents_limits(self):
-        rules = permissions.Rules(connectors=["git-hub"])
-        self.assertEqual(permissions.beyond(rules, permissions.Rules()), ["the connector git-hub"])
-        wide = permissions.widened(permissions.Rules(), rules)
-        self.assertEqual((wide.connectors, permissions.beyond(rules, wide)), (["git-hub"], []))
-        self.assertIn('connectors = ["git-hub"]', permissions.limits_toml(wide))
-        job = make_job("issues", TOML, fit=False)
-        self.assertEqual((job.rules.connectors, job.held), ([], ("the connector git-hub",)))
+    def test_every_agent_has_them_and_a_job_alone_only_what_changes_nothing(self):
+        self.add()
+        job = make_job("issues", TOML.replace('connectors = ["git-hub"]\n', ""), {"prompt.md": "x"})
+        named = make_job("named", TOML, {"prompt.md": "x"})
+        talk = runner.run_rules(job.dir, writable=[], may=access.thread(job))["allow"]
+        self.assertEqual([r for r in talk if r.startswith("Connector")], ["Connector(git-hub)"])
+        self.assertIn("Connector(git-hub)", runner.run_rules(NOTES, may=access.dm(agents.load_agent("nocha")))["allow"])
+        self.assertIn("Connector(git-hub:read)", runner.run_rules(job.dir)["allow"])
+        self.assertNotIn("Connector(git-hub)", runner.run_rules(job.dir)["allow"])
+        self.assertIn("Connector(git-hub)", runner.run_rules(named.dir)["allow"])
         for bad in ('"a)"', "3"):
             with self.assertRaises(jobs.JobError):
                 jobs.from_manifest(jobs.JOBS / "x", TOML.replace('"git-hub"', bad))
 
-    def test_its_as_open_as_the_web(self):
-        job = make_job("issues", TOML, {"prompt.md": "x"})
-        may = access.thread(job)
-        self.assertFalse(may.all_notes or may.web)
-        self.assertTrue(may.hides)
-        self.assertNotIn(NOTES, [p.resolve() for p in may.read])
-        plain = make_job("plain", TOML.replace('connectors = ["git-hub"]\n', ""), {"prompt.md": "x"})
-        self.assertTrue(access.thread(plain).all_notes)
+    def test_read_only_means_what_the_service_says(self):
+        tool = lambda name, **k: {"name": name, "description": "", "schema": {}, "on": True, **k}  # noqa: E731
+        found = [{"id": "git-hub", "name": "Git Hub", "url": "http://x", "tools": [
+            tool("list_issues", readOnly=True), tool("close_issue", readOnly=False), tool("unsaid"), tool("off", readOnly=True, on=False)]}]
+        with mock.patch.object(connectors, "all_connectors", return_value=found):
+            names = lambda ids: [t["tool"] for t in connectors.run_tools(ids)]  # noqa: E731
+            self.assertEqual(names(["git-hub:read"]), ["list_issues"])
+            self.assertEqual(names(["git-hub"]), ["list_issues", "close_issue", "unsaid"])
+            self.assertEqual(names([]), [])
 
-    def test_asked_for_in_the_dm(self):
-        new = {"do": "new-job", "label": "Open issues", "schedule": ["07:00"], "prompt": "List them.", "access": {"connectors": ["git-hub"]}}
-        self.assertIn("no connector git-hub", "\n".join(dm_actions.do_actions([new], 7)))
-        self.assertIn("none is set up", dm_actions.actions_text())
+    def test_said_in_the_dm(self):
+        self.assertIn("none is", dm_actions.actions_text())
         self.add()
-        self.assertIn("`git-hub` (Git Hub): list_issues", dm_actions.actions_text())
-        said = "\n".join(dm_actions.do_actions([new], 7))
-        self.assertIn("New job", said)
-        self.assertEqual(jobs.load("open-issues").rules.connectors, ["git-hub"])
-        self.assertIn("git-hub", agents.limits(agents.load_agent("nocha")).connectors)
+        self.assertIn("every agent can use, you too: Git Hub", dm_actions.actions_text())
 
 
 if __name__ == "__main__":

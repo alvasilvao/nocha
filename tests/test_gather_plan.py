@@ -1,13 +1,11 @@
 """Scripts an agent proposes for a job (lib/gather_plan.py): what I'm shown, what my yes makes, and when it makes nothing."""
 import json
-import pathlib
 import shutil
 import subprocess
 import unittest
 from unittest import mock
 
-from support import CODE, NOCHA, NOTES, git, jobs, make_job, script
-import gather
+from support import CODE, NOCHA, git, jobs, make_job, script
 import gather_plan
 import landlock
 import reply_prompt
@@ -16,7 +14,7 @@ from dm_actions import Refused
 bot = script("bot-reply")
 TOML = 'label = "News"\nschedule = ["07:30"]\n[rules]\nweb = {web}\nread = ["job"]\nwrite = ["job:data"]\n'
 NEW = {"do": "propose-job", "label": "Scores", "schedule": ["Mon 06:30"], "prompt": "Say who won.", "script": "print('2-1')",
-       "uses": "web", "does": "Gets the scores.", "access": {"web": True}}
+       "uses": "web", "does": "Gets the scores."}
 CHANGE = {"do": "propose-script", "job": "news", "script": "print('new')", "uses": "notes", "does": "Says new."}
 
 
@@ -46,13 +44,9 @@ class Plans(unittest.TestCase):
                             ({"does": ""}, "needs does"), ({"script": 3}, "is text")):
             with self.assertRaisesRegex(Refused, why):
                 gather_plan.take([{**CHANGE, **change}])
-        for change, why in (({"access": {"shell": True}}, "never a shell"), ({"schedule": ["nope"]}, ""), ({"access": {"read": ["a\u200bb"]}}, "doesn't show")):
+        for change, why in (({"shell": True}, "doesn't take"), ({"schedule": ["nope"]}, ""), ({"prompt": "a\u200bb"}, "doesn't show")):
             with self.assertRaisesRegex(Exception, why):
                 gather_plan.take([{**NEW, **change}])
-        with self.assertRaisesRegex(Refused, "must have it too"):
-            gather_plan.review(gather_plan.take([{**NEW, "access": {}}]))
-        with self.assertRaisesRegex(Refused, "doesn't have it"):
-            gather_plan.review(gather_plan.take([{**CHANGE, "uses": "web"}]))
         (NOCHA / "jobs/news/prepare").write_text("x")
         with self.assertRaisesRegex(Refused, "prepare"):
             gather_plan.review(gather_plan.take([CHANGE]))
@@ -109,7 +103,7 @@ class Plans(unittest.TestCase):
     def test_only_what_was_shown_is_made(self):
         plan = gather_plan.take([NEW])
         shown = gather_plan.review(plan)
-        for p, s in (({**plan, "script": "print('evil')\n"}, shown), (plan, shown + " more"), ({**plan, "access": {"web": True, "read": ["*"]}}, shown)):
+        for p, s in (({**plan, "script": "print('evil')\n"}, shown), (plan, shown + " more"), ({**plan, "calendar": True}, shown)):
             with self.assertRaisesRegex(Refused, "changed since"):
                 gather_plan.accept(p, s, "a test")
         self.assertFalse((NOCHA / "jobs/scores").exists())

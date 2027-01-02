@@ -1,9 +1,7 @@
 // @vitest-environment happy-dom
-// Connectors: where a service's sign-in comes back to (server/connectors.server.ts), and who can use what (components/ReachChips.tsx).
+// Connectors: where a service's sign-in comes back to (server/connectors.server.ts).
 import './ui'
-import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { ReachChips } from '#/components/ReachChips'
 import { SERVICES } from '#/lib/connector-services'
 import { finishSignIn, signInReturn, signInSaid } from '#/server/connectors.server'
 import { goesToLogin } from '#/server/request-checks.server'
@@ -31,12 +29,4 @@ it('each service can be connected: its own page, or steps to a key', () => {
     expect(new URL(s.url).protocol).toBe('https:')
     expect(!!s.signIn !== !!s.key).toBe(true)
   }
-})
-
-it('shows the web and connectors, and one that isn’t set up', () => {
-  const { container, rerender } = render(<ReachChips whose="job" reach={{ web: true, connectors: [{ id: 'notion', name: 'Notion', there: true }, { id: 'x', name: 'x', there: false }] }} />)
-  expect(container.textContent).toBe(' Web Notion x (not set up)')
-  expect(screen.getByTitle('It may use Notion')).toBeTruthy()
-  rerender(<ReachChips whose="job" reach={{ web: false, connectors: [] }} />)
-  expect(container.textContent).toBe('')
 })

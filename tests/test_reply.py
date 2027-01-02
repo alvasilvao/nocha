@@ -62,7 +62,6 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
             self.assertIn("# How Nocha works", text)
             self.assertIn(str(jobs.HELP), text)
             self.assertIn("`Archive/Daily/`", text)
-            self.assertEqual("My notes vault is" in text, vault)
 
     def test_an_answer_may_read_the_help(self):
         self.assertIn("# Help", jobs.HELP.read_text())
@@ -70,24 +69,21 @@ class PromptSaysNotesCanBeCorrected(unittest.TestCase):
         self.assertIn(f"Read(/{jobs.HELP.resolve()})", rules)
 
     def test_a_dm_in_a_vault_without_instructions_gets_the_default_ones(self):
-        may = mock.Mock(all_notes=True, web=True)
-        text = reply_prompt.notes_instructions(False, dm=may)
+        text = reply_prompt.notes_instructions(True)
         self.assertIn("`Daily/YYYY-MM-DD.md`", text)  # this vault's own folder names
         self.assertNotIn("{", jobs.default_instructions())
         self.assertIn("is my yes for that change only", text)
         self.assertIn("`Research/`", text)
-        self.assertNotIn("AGENTS.md", reply_prompt.dm_place_text(may))
+        self.assertNotIn("AGENTS.md", reply_prompt.dm_place_text())
         (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
         self.addCleanup((NOTES / "AGENTS.md").unlink)
-        text = reply_prompt.notes_instructions(False, dm=may)  # it reads the file by itself
+        text = reply_prompt.notes_instructions(True)  # it reads the file by itself
         self.assertNotIn("is my yes", text)
         self.assertNotIn("VAULT-RULES", text)
-        self.assertIn("AGENTS.md", reply_prompt.dm_place_text(may))
+        self.assertIn("AGENTS.md", reply_prompt.dm_place_text())
         (NOTES / "CLAUDE.md").write_text("Mine\n")  # Claude reads that one instead: it's given the AGENTS.md
         self.addCleanup((NOTES / "CLAUDE.md").unlink)
-        self.assertIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may))
-        may.all_notes = False  # one that doesn't see all my notes isn't told what's in the file
-        self.assertNotIn("VAULT-RULES", reply_prompt.notes_instructions(False, dm=may))
+        self.assertIn("VAULT-RULES", reply_prompt.notes_instructions(True))
 
 
 class ToldOnce(unittest.TestCase):
@@ -222,7 +218,7 @@ echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"{'stop
 class NotesInAThread(unittest.TestCase):
     """What an answer in a job's thread sees of the notes, run whole with a stand-in for Pi."""
 
-    def answer(self, web, project=False):
+    def answer(self, web):
         vault_rules("Jobs")
         self.addCleanup(vault_rules)
         for d, text in (("Private", "SECRET"), ("Study", "LESSON")):
@@ -232,18 +228,12 @@ class NotesInAThread(unittest.TestCase):
         (NOTES / "AGENTS.md").write_text("VAULT-RULES\n")
         self.addCleanup((NOTES / "AGENTS.md").unlink)
         self.addCleanup(shutil.rmtree, NOTES / "Jobs", True)
-        if project:
-            a = NOCHA / "agents" / "plot"
-            a.mkdir(parents=True, exist_ok=True)
-            self.addCleanup(shutil.rmtree, a)
-            (a / "agent.toml").write_text('label = "plot"\ndm = "folders"\n')
-            (a / "limits.toml").write_text('web = true\nread = ["job", "notes:Study"]\nwrite = ["job"]\n')
-        make_job("t", f'label = "T"\n{"agent = " + chr(34) + "plot" + chr(34) if project else ""}\n[rules]\nweb = {str(web).lower()}\nread = ["job", "notes:Study"]\nwrite = ["job:data"]\n',
+        make_job("t", f'label = "T"\n[rules]\nweb = {str(web).lower()}\nread = ["job", "notes:Study"]\nwrite = ["job:data"]\n',
                  {"prompt.md": "Do it.\n"})
         fake = NOCHA.parent / "fake-pi"
         fake.write_text(f"""#!/bin/bash
 prompt="$(cat)"; case "$prompt $*" in *VAULT-RULES*) r=agents;; *) r=no-agents;; esac
-case "$prompt" in *"so here you see only these"*"{NOTES}/Study/"*) r="$r told";; esac
+case "$prompt" in *"You have the web, and all my notes"*) r="$r told";; esac
 case "$*" in *"How notes work in Nocha"*) ;; *) r="$r untold";; esac
 left="${{prompt//"{{{{DATE}}}}"/}}"; left="${{left//"{{{{TIME}}}}"/}}"; left="${{left//"{{{{CONTEXT}}}}"/}}"  # those are for a job's prompt (dm_actions.POSTED_FILES, gather_plan.HOW)
 case "$left" in *"{{{{"*) r="$r placeholder";; esac
@@ -264,20 +254,16 @@ echo '{{"type":"agent_end","messages":[{{"role":"assistant","stopReason":"stop",
         self.assertEqual(len(said), 1, said)
         return said[0]
 
-    def test_with_the_web_only_the_jobs_own(self):
-        body, meta = self.answer(True)
-        self.assertEqual(body.split(), ["no-agents", "told", "LESSON"])
+    def all_of_it(self, web):
+        body, meta = self.answer(web)
+        self.assertEqual(body.split(), ["agents", "told", "SECRET", "LESSON", "wrote"])
         self.assertTrue(meta["web"])
 
-    def test_without_the_web_the_vault(self):
-        body, meta = self.answer(False)
-        self.assertEqual(body.split(), ["agents", "SECRET", "LESSON", "wrote"])
-        self.assertNotIn("web", meta)
+    def test_all_of_them_and_the_web(self):
+        self.all_of_it(True)
 
-    def test_a_project_agents_only_its_folders(self):
-        body, meta = self.answer(False, project=True)
-        self.assertEqual(body.split(), ["no-agents", "told", "LESSON"])
-        self.assertNotIn("web", meta)
+    def test_whatever_the_jobs_rules_said(self):
+        self.all_of_it(False)
 
 
 class Settle(unittest.TestCase):

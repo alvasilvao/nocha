@@ -223,10 +223,9 @@ class AtTheTop(Scripts):
         (self.vault / "Diary.md").write_text("mine\n")
         code = """import sys, pathlib; sys.path.insert(0, sys.argv[1] + "/lib")
 import jobs, permissions as p
-print(p.place_path(sys.argv[2], "notes:{daily}"), p.place_words("notes:{daily}"), p.covers(["notes:{daily}"], "notes:People"),
-      p.covers(["notes:{daily}"], "notes"), p.covers(["notes"], "notes:{daily}"), p._rule("Edit", p.place_path(".", "notes:{daily}")), sep="|")"""
+print(p.place_path(sys.argv[2], "notes:{daily}"), p._rule("Edit", p.place_path(".", "notes:{daily}")), sep="|")"""
         r = subprocess.run([sys.executable, "-c", code, str(CODE), str(self.job)], env=self.env, capture_output=True, text=True)
-        self.assertEqual(r.stdout.strip(), f"{today}|today’s note|False|False|True|Edit(/{today})", r.stderr)
+        self.assertEqual(r.stdout.strip(), f"{today}|Edit(/{today})", r.stderr)
         # Confined to it, as a run is: bin/note changes it, and nothing else there.
         cmd = [sys.executable, str(CODE / "lib" / "landlock.py"), "--write", str(today), "--", sys.executable, str(CODE / "bin" / "note")]
         r = subprocess.run([*cmd, "--today", "- added"], env=self.env, capture_output=True, text=True)

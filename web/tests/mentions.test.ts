@@ -97,15 +97,14 @@ describe('asking an agent in a thread', () => {
     ])
   })
 
-  it('its answer isn’t in the thread’s note, only a link to it', async () => {
+  it('its answer is in the thread’s note, like any other', async () => {
     const p = jobPost('m-note')
     const asked = await sendReply(p, '@Tutor?')
-    const a = tutorSays('m-note', p, asked.id)
+    tutorSays('m-note', p, asked.id)
     const note = db.prepare('SELECT note_id FROM messages WHERE id = ?').pluck().get(p) as string
     const text = read(threadNoteOf(note))!
     expect(text).toContain('@Tutor?')
-    expect(text).toContain(`/messages/${a}`)
-    expect(text).not.toContain('SECRET')
+    expect(text).toContain('SECRET')
   })
 
   it('on a post without a conversation of its own, Nocha answers by default, and @ asks another once', async () => {

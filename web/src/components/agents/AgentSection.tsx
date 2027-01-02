@@ -1,4 +1,4 @@
-// An agent on the Agents page: who it is, its limits and, opened, its jobs.
+// An agent on the Agents page: who it is and, opened, its jobs.
 import { Link, useLoaderData, useNavigate, useRouter } from '@tanstack/react-router'
 import { ChevronRight, LayoutTemplate, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -6,7 +6,6 @@ import { askConfirm } from '#/components/Ask'
 import { askNocha } from '#/components/threads/NewThread'
 import { IconTile } from '#/components/IconTile'
 import type { MenuModel } from '#/components/MessageMenu'
-import { ReachChips } from '#/components/ReachChips'
 import { RowMenu, heldRow } from '#/components/RowMenu'
 import { AgentForm } from '#/components/agents/AgentForm'
 import { JobRow } from '#/components/agents/JobRow'
@@ -70,7 +69,6 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
               </span>
             </h2>
             {a.about && <p className="text-sm text-muted-foreground">{a.about}</p>}
-            <ReachChips reach={a.reach} whose="agent" />
           </div>
           <div className="relative z-10 flex shrink-0 items-center gap-1">
             <Button asChild size="sm" variant="outline" className="h-8 max-sm:w-8 max-sm:px-0">
@@ -101,12 +99,11 @@ export function AgentSection({ a, agents, now, open, onToggle }: { a: AgentCard;
   )
 }
 
-/** Who the agent is (its soul) and what it can reach (its limits), side by side: the soul is
- *  words it follows, the limits are what's enforced. */
+/** Who the agent is: its soul. */
 function AgentFacts({ a }: { a: AgentCard }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="grid gap-2 text-xs sm:grid-cols-2">
+    <div className="space-y-2 text-xs">
       <div className="rounded-lg border bg-background/50 p-2">
         <div className="font-medium text-muted-foreground">Who it is</div>
         {a.soul ? (
@@ -117,21 +114,7 @@ function AgentFacts({ a }: { a: AgentCard }) {
           <p className="mt-0.5 text-muted-foreground">No soul yet: Edit to say who it is and how it talks.</p>
         )}
       </div>
-      <div className="rounded-lg border bg-background/50 p-2">
-        <div className="font-medium text-muted-foreground">What it can reach</div>
-        {a.limits ? (
-          <ul className="mt-0.5 space-y-0.5">
-            {a.limitsAccess.map((x) => (
-              <li key={x.text} className={cn(x.wide && 'text-warning-text')}>
-                {x.wide ? '⚠️ ' : '· '}
-                {x.text}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-0.5 text-destructive">{a.limitsError}</p>
-        )}
-      </div>
+      {a.limitsError && <p className="text-destructive">{a.limitsError}</p>}
     </div>
   )
 }

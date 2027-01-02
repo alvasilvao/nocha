@@ -7,7 +7,7 @@ and tighter: it has the web or my notes, never both, whatever the job has (job.t
 may tell an agent what to write in a script, and one with both could send all my notes out, every run.
 
     web      public addresses, through the proxy. Reads none of my notes, nor the job's folder (its results may quote them).
-    notes    what the job's rules name, its own folder included. No network at all.
+    notes    all my notes and the job's own folder. No network at all.
 
 Both write only files they keep between runs, in the folder they start in (jobs/<job>/gather/<web|notes>/: one each, so what
 a script kept from my notes never reaches one with the web). Where it can't be confined, it doesn't run.
@@ -121,8 +121,6 @@ def execute(job, text, uses, work):
     import netproxy
     import runner
 
-    if uses == "web" and not job.rules.web:
-        raise Failed("its script uses the web, and the job doesn't have it")
     if landlock.abi() < 4:
         raise Failed("a job's script must be confined, and that needs Linux 6.7 or later, with Landlock")
     if not landlock.holds(jobs.ROOT):

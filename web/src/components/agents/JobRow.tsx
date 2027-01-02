@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { ChannelIcon } from '#/components/ChannelIcon'
 import { askConfirm } from '#/components/Ask'
 import type { MenuModel } from '#/components/MessageMenu'
-import { ReachChips } from '#/components/ReachChips'
 import { RowMenu, heldRow } from '#/components/RowMenu'
 import { JobForm, TimesForm } from '#/components/agents/JobForm'
 import { JobTabs } from '#/components/agents/JobTabs'
@@ -103,7 +102,6 @@ export function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCar
               <span className={cn(j.result === 'failed' && 'font-medium text-destructive')}>{r.text}</span>
             </span>
             {postsTo(j) && <span>{postsTo(j)}</span>}
-            <ReachChips reach={j.reach} whose="job" />
           </span>
         </span>
         <ChevronRight className={cn('mt-1 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
@@ -154,8 +152,8 @@ function JobDetail({ j, agent, agents, forms, setForms }: { j: AgentJob; agent: 
               onChange={(to) => {
                 const target = agents.find((a) => a.id === to)
                 if (to !== agent.id) void change(async () => {
-                  const { held } = await moveJobTo({ data: { job: j.name, agent: to } })
-                  toast(`${j.label} is ${target?.label ?? to}'s now${held.length ? `. It goes without what ${target?.label ?? to} doesn’t have: ${held.join(', ')}` : ''}`)
+                  await moveJobTo({ data: { job: j.name, agent: to } })
+                  toast(`${j.label} is ${target?.label ?? to}'s now`)
                 })
               }}
               options={agents.map((a) => ({ value: a.id, label: `${a.icon} ${a.label}` }))}
@@ -171,26 +169,7 @@ function JobDetail({ j, agent, agents, forms, setForms }: { j: AgentJob; agent: 
       </div>
       {editTimes && <TimesForm j={j} onDone={() => setEditTimes(false)} />}
       {editing && <JobForm j={j} onDone={() => setEditing(false)} />}
-      <Access j={j} />
       {!editing && <JobTabs j={j} />}
-    </div>
-  )
-}
-
-/** What a job may do (its rules in plain words); ⚠ what reaches past the job. */
-function Access({ j }: { j: AgentJob }) {
-  if (!j.access.length) return null
-  return (
-    <div className="text-xs">
-      <h3 className="pb-1 font-medium">What it may do</h3>
-      <ul className="space-y-0.5 text-muted-foreground">
-        {j.access.map((a) => (
-          <li key={a.text} className={cn(a.wide && 'text-warning-text')}>
-            {a.wide ? '⚠ ' : '· '}
-            {a.text}
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }

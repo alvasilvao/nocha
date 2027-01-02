@@ -17,8 +17,8 @@ its own channel. You answer in their threads, and the job's agent answers back.
 - **Local first.** Your notes stay where they are, as plain markdown. Nocha's own data is in the same folder, in
   `.nocha/`, and its backups stay on this computer. No account with us, no analytics, and nothing of
   yours on our servers.
-- **Confined jobs.** Each job says what it may read and write, and the operating system holds it to
-  that ([what a job can do](docs/what-a-job-can-do.md)).
+- **Confined agents.** They can use all your notes and the web, and the operating system keeps them out of the rest of
+  your computer ([what a job can do](docs/what-a-job-can-do.md)).
 - **Your own AI.** Sign in with ChatGPT, GitHub Copilot, Kimi, an API key and [more](docs/writing-a-job.md#the-ai-a-job-runs-on), or use a model on your
   own computer. Jobs run on [Pi](https://github.com/earendil-works/pi), an open source agent, which comes with Nocha.
 - **On your phone and other computers**, each added once with a link (through [Tailscale](https://tailscale.com)), with

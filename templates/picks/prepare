@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Context for the picks job (bin/job-run puts this in place of {{CONTEXT}}).
 
-What to look for comes from the picks-topics job, which reads my daily notes and has no web; this one has
-the web and can't open them (lib/prepare.py). Plus what was already picked (data/given.jsonl) and how I
+What to look for comes from the picks-topics job, which reads my daily notes.
+Plus what was already picked (data/given.jsonl) and how I
 reacted to past picks (my replies and reactions), so it never repeats itself and learns what I like.
 
 Exits 10 (bin/job-run: skip the run) when there are no topics newer than the last run, or they're more

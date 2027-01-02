@@ -46,27 +46,24 @@ def write(path, text):
 
 AGENTS = {
     "tutor": ("Tutor", "🎓", "Teaches me a little every day",
-              "A patient tutor. Small steps, plain words, and a short quiz at the end.",
-              'web = true\nread = ["job"]\nwrite = ["job"]\n'),
+              "A patient tutor. Small steps, plain words, and a short quiz at the end."),
     "journal": ("Keeper", "📓", "Keeps my notes in order",
-                "Calm and brief. Notices what I said I would do, and asks about it once.",
-                'web = false\nread = ["job", "notes:Daily", "notes:Projects"]\nwrite = ["job", "notes:Daily"]\n'),
+                "Calm and brief. Notices what I said I would do, and asks about it once."),
     "scout": ("Scout", "🔭", "Watches the outside world for me",
-              "Only says something when there is something to say. Always links its source.",
-              'web = true\nread = ["job"]\nwrite = ["job"]\n'),
+              "Only says something when there is something to say. Always links its source."),
 }
 
-# name: (label, icon, agent, times, web, read, instructions)
+# name: (label, icon, agent, times, instructions)
 JOBS = {
-    "morning-brief": ("Morning brief", "📰", None, ["07:00"], True, '["job"]',
+    "morning-brief": ("Morning brief", "📰", None, ["07:00"],
                       "Lisbon: local news, the weather and what's on. Two lines an item."),
-    "italian": ("Italian", "🇮🇹", "tutor", ["07:30"], True, '["job"]', "Beginner. Five minutes a day."),
-    "astronomy": ("Astronomy", "🪐", "tutor", ["Tue,Thu,Sat 06:45"], True, '["job"]', "I have binoculars, no telescope."),
-    "daily-review": ("Daily review", "🗒", "journal", ["22:00"], False, '["job", "notes:Daily", "notes:Projects"]',
+    "italian": ("Italian", "🇮🇹", "tutor", ["07:30"], "Beginner. Five minutes a day."),
+    "astronomy": ("Astronomy", "🪐", "tutor", ["Tue,Thu,Sat 06:45"], "I have binoculars, no telescope."),
+    "daily-review": ("Daily review", "🗒", "journal", ["22:00"],
                      "What got done, what slipped, one question."),
-    "price-watch": ("Price watch", "👀", "scout", ["06:30"], True, '["job"]',
+    "price-watch": ("Price watch", "👀", "scout", ["06:30"],
                     "The Fernwood 40 L backpack: tell me if it drops under 120 €."),
-    "weekend": ("This weekend", "🎟", "scout", ["Fri 09:00"], True, '["job"]', "Lisbon: concerts, markets, walks."),
+    "weekend": ("This weekend", "🎟", "scout", ["Fri 09:00"], "Lisbon: concerts, markets, walks."),
 }
 
 X = "https://example.com"
@@ -177,15 +174,14 @@ def notes(vault):
 
 def data_folder(root, vault):
     write(root / "nocha.toml", f'notes = "{vault}"\n')
-    for agent_id, (label, icon, about, soul, limits) in AGENTS.items():
+    for agent_id, (label, icon, about, soul) in AGENTS.items():
         d = root / "agents" / agent_id
         write(d / "agent.toml", f'label = "{label}"\nicon = "{icon}"\nabout = "{about}"\n')
         write(d / "soul.md", soul + "\n")
-        write(d / "limits.toml", limits)
-    for name, (label, icon, agent, times, web, read, instructions) in JOBS.items():
+    for name, (label, icon, agent, times, instructions) in JOBS.items():
         d = root / "jobs" / name
         write(d / "job.toml", f'label = "{label}"\nicon = "{icon}"\n' + (f'agent = "{agent}"\n' if agent else "")
-              + f"schedule = {json.dumps(times)}\n[rules]\nweb = {str(web).lower()}\nread = {read}\nwrite = [\"job:data\"]\n")
+              + f"schedule = {json.dumps(times)}\n")
         write(d / "prompt.md", f"Write today's {label.lower()} into data/{{{{DATE}}}}.md.\n\n{{{{FORMAT}}}}\n")
         write(d / "instructions.md", instructions + "\n")
         (d / "data").mkdir()

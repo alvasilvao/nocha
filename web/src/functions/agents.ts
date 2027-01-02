@@ -1,13 +1,11 @@
 // The Agents page (server/agents.server.ts) and Settings → Housekeeping. Bodies run on the server only.
 import { MAX_TIMES } from '#/lib/schedule-words'
 import { createServerFn } from '@tanstack/react-start'
-import { agentsPage, deleteAgent, deleteJob, editAgent, editJob, housekeeping, jobsLose, limitsNeeded, listAgentInfo, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
-import { reachOf } from '#/lib/ask-note'
-import { dmChannelOf } from '#/lib/dm'
+import { agentsPage, deleteAgent, deleteJob, editAgent, editJob, housekeeping, moveJob, newAgent, pauseJob, permissions, scheduleJob } from '#/server/agents.server'
 import { agentIntro } from '#/server/dm.server'
-import type { AgentFields, JobFields, Limits } from '#/server/agents.server'
+import type { AgentFields, JobFields } from '#/server/agents.server'
 
-export type { AgentCard, AgentJob, Housekeeping, Limits } from '#/server/agents.server'
+export type { AgentCard, AgentJob, Housekeeping } from '#/server/agents.server'
 
 export type { AgentIntro } from '#/server/dm.server'
 
@@ -32,22 +30,9 @@ const id = (v: unknown, what: string) => {
   if (!ID.test(s)) throw new Error(`Not ${what}: ${s}`)
   return s
 }
-const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).trim().slice(0, 200)).filter(Boolean).slice(0, 40) : [])
-/** Limits (or a job's rules) from the page; bin/agent checks every place and command again. */
-export const limitsOf = (l: Partial<Limits> | undefined): Limits => ({
-  web: l?.web === true,
-  agents: l?.agents === true,
-  shell: l?.shell === true,
-  read: list(l?.read),
-  write: list(l?.write),
-  commands: list(l?.commands),
-  calendar: l?.calendar === true,
-  connectors: list(l?.connectors),
-})
 const fields = (f: AgentFields): AgentFields => {
   const out: AgentFields = {}
-  for (const k of ['label', 'icon', 'about', 'soul', 'model', 'dm'] as const) if (f?.[k] !== undefined) out[k] = String(f[k]).slice(0, 6000)
-  if (f?.limits) out.limits = limitsOf(f.limits)
+  for (const k of ['label', 'icon', 'about', 'soul', 'model'] as const) if (f?.[k] !== undefined) out[k] = String(f[k]).slice(0, 6000)
   return out
 }
 
@@ -55,23 +40,6 @@ const fields = (f: AgentFields): AgentFields => {
 export const getAgentIntro = createServerFn({ method: 'GET' })
   .validator((x: string) => id(x, 'an agent'))
   .handler(({ data }) => agentIntro(data))
-
-/** What each agent's DM may do with a note, by the DM's channel: for asking one about it (components/threads/NewThread.tsx). */
-export const getNoteReach = createServerFn({ method: 'GET' })
-  .validator((noteId: string) => String(noteId))
-  .handler(async ({ data }): Promise<Record<string, { reads: boolean; writes: boolean }>> => {
-    const { agents } = await listAgentInfo()
-    return Object.fromEntries(agents.map((a) => [dmChannelOf(a.id), reachOf(a.dm, data)]))
-  })
-
-/** What new limits for an agent (null: a new one) add to what it has now, and what its jobs would lose, in plain words: the page
- *  asks before saving them. */
-export const limitsAdded = createServerFn({ method: 'POST' })
-  .validator((x: { id: string | null; limits: Limits }) => ({ id: x?.id ? id(x.id, 'an agent') : null, limits: limitsOf(x?.limits) }))
-  .handler(async ({ data }) => {
-    const [{ beyond }, loses] = await Promise.all([limitsNeeded(data.id, data.limits), data.id ? jobsLose(data.id, data.limits) : []])
-    return { beyond, loses }
-  })
 
 export const createAgent = createServerFn({ method: 'POST' })
   .validator((f: AgentFields) => fields(f))

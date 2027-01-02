@@ -1,6 +1,5 @@
-"""New job's command-line half: job-new --when (days and several times, checked by the scheduler),
-job-info (a template's access in plain words) and lib/permissions.py's access."""
-import json
+"""New job's command-line half: job-new --when (days and several times, checked by the scheduler)
+and a job of my own."""
 import os
 import shutil
 import subprocess
@@ -8,7 +7,6 @@ import unittest
 
 from support import CODE, NOCHA
 import jobs
-import permissions
 
 ENV = dict(os.environ)
 
@@ -22,27 +20,23 @@ class NewJob(unittest.TestCase):
         for n in ("brief-a", "brief-b"):
             shutil.rmtree(NOCHA / "jobs" / n, ignore_errors=True)
 
-    def test_a_job_of_my_own_gets_its_rules_and_prompt(self):
-        (NOCHA / "agents" / "nocha").mkdir(parents=True, exist_ok=True)  # Nocha narrowed: no notes
-        (NOCHA / "agents" / "nocha" / "limits.toml").write_text('web = true\nread = ["job"]\nwrite = ["job"]\n')
+    def test_a_job_of_my_own_gets_its_prompt(self):
         label = 'Flats\nmax_minutes = 55'
-        r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules",
-               '{"web": true, "read": ["notes:Housing"], "write": ["job"]}', "--prompt", "Check flat prices.")
-        self.assertNotEqual(r.returncode, 0)  # past Nocha's limits: notes
-        self.assertIn("needs more than nocha has: reading your notes in Housing/", r.stderr)
-        self.assertFalse((NOCHA / "jobs" / "brief-a").exists())
-        r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--rules", '{"web": true}',
-               "--prompt", "Check flat prices.")
+        r = sh(CODE / "bin/job-new", "--blank", "brief-a", "--label", label, "--no-timer", "--prompt", "Check flat prices.")
         self.assertEqual(r.returncode, 0, r.stderr)
         j = jobs.load(NOCHA / "jobs" / "brief-a")
-        self.assertEqual((j.label, j.max_minutes, j.rules.web, j.rules.read, j.rules.write), (label, jobs.MAX_MINUTES, True, ["job"], ["job:data"]))
+        self.assertEqual((j.label, j.max_minutes, j.rules.calendar), (label, jobs.MAX_MINUTES, False))
         self.assertTrue((NOCHA / "jobs" / "brief-a" / "prompt.md").read_text().startswith("Check flat prices."))
         self.assertFalse((NOCHA / "jobs" / "brief-a" / "prepare").exists())
-        self.assertNotEqual(sh(CODE / "bin/job-new", "brief", "brief-b", "--no-timer", "--rules", "{}").returncode, 0)  # not for a template
+        for gone in (["--rules", "{}"], ["--no-web"]):
+            self.assertNotEqual(sh(CODE / "bin/job-new", "--blank", "brief-b", "--no-timer", *gone).returncode, 0)
+        r = sh(CODE / "bin/job-new", "--blank", "brief-b", "--no-timer", "--calendar", "--prompt", "x")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(jobs.load(NOCHA / "jobs" / "brief-b").rules.calendar)
 
     def test_a_prompt_that_names_its_result_isnt_told_another_name(self):
         for n, prompt, told in (("brief-a", "Check flat prices.", True), ("brief-b", "Write to `data/{{DATE}}-evening.md`.", False)):
-            r = sh(CODE / "bin/job-new", "--blank", n, "--no-timer", "--rules", '{"web": true}', "--prompt", prompt)
+            r = sh(CODE / "bin/job-new", "--blank", n, "--no-timer", "--prompt", prompt)
             self.assertEqual(r.returncode, 0, r.stderr)
             text = (NOCHA / "jobs" / n / "prompt.md").read_text()
             self.assertEqual("Write the result to `data/{{DATE}}.md`" in text, told, text)
@@ -59,7 +53,6 @@ class NewJob(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         d = NOCHA / "jobs" / "brief-a"
         self.assertEqual({p.name for p in d.iterdir()}, {"job.toml", "instructions.md", "data", "prompt.md", "prepare", "after", "pages.py", "scripts.txt"})
-        self.assertIn("rewrites that daily note", " ".join(a["text"] for a in permissions.access(jobs.load(d))))
 
     def test_a_label_is_only_a_label(self):
         label = 'a\\"\nmax_minutes = 55\n#'
@@ -68,37 +61,12 @@ class NewJob(unittest.TestCase):
         j = jobs.load(NOCHA / "jobs" / "brief-b")
         self.assertEqual((j.label, j.max_minutes), (label, jobs.MAX_MINUTES))
 
-    def test_no_web_narrows_the_template_and_there_is_no_way_to_widen_it(self):
-        r = sh(CODE / "bin/job-new", "brief", "brief-a", "--no-web", "--no-timer")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertFalse(jobs.load(NOCHA / "jobs" / "brief-a").rules.web)
-        self.assertNotEqual(sh(CODE / "bin/job-new", "check-in", "brief-b", "--web", "--no-timer").returncode, 0)
-
     def test_when_refuses_what_the_scheduler_would(self):
         for when in (["07:00", "07:30"], ["soon"], [*(f"{h}:00" for h in range(24)), "12:00"]):
             r = sh(CODE / "bin/job-new", "brief", "brief-b", *[a for w in when for a in ("--when", w)], "--no-timer")
             self.assertNotEqual(r.returncode, 0, when)
             self.assertIn("--when", r.stderr)
             self.assertFalse((NOCHA / "jobs" / "brief-b").exists())
-
-    def test_access_says_what_the_templates_scripts_do(self):
-        j = jobs.load(jobs.TEMPLATES / "daily-review")
-        self.assertIn("rewrites that daily note", " ".join(a["text"] for a in permissions.access(j) if a["wide"]))
-
-    def test_access_in_plain_words(self):
-        out = {t["name"]: t for t in json.loads(sh(CODE / "bin/job-info", "--templates").stdout)}
-        self.assertEqual([a["text"] for a in out["brief"]["access"]],
-                         ["Can read: its own folder", "Can write: its results", "Can search and read the web", "Runs no commands", "Can keep notes of its own, in its channel’s folder"])
-        self.assertFalse(out["brief"]["wide"])
-        self.assertFalse(out["study"]["wide"])  # only Study/
-        self.assertTrue(out["check-in"]["wide"])  # reads all your notes
-
-    def test_shell_is_wide(self):
-        j = jobs.load(jobs.TEMPLATES / "brief")
-        j.rules.shell = True
-        wide = [a for a in permissions.access(j) if a["wide"]]
-        self.assertEqual(len(wide), 1)
-        self.assertIn("any command", wide[0]["text"])
 
 
 if __name__ == "__main__":

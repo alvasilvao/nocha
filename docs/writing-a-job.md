@@ -20,10 +20,9 @@ bin/nocha exec bin/study-add "🧘 Yoga" "A daily practice I understand"   # a s
 bin/nocha exec bin/job-new --blank weather --label Weather --icon 🌦 --at 07:00   # your own
 ```
 
-`--blank` gives you `job.toml` (no permissions except writing `data/`), a starter `prompt.md`, an empty
+`--blank` gives you `job.toml`, a starter `prompt.md`, an empty
 `instructions.md` and `data/`, and checks its schedule. Its folder is in the data folder
-(`~/Nocha/.nocha/jobs/weather/` by default): edit its files there, on this computer. Give the job the rules it
-needs, then try it:
+(`~/Nocha/.nocha/jobs/weather/` by default): edit its files there, on this computer. Then try it:
 
 ```sh
 bin/nocha exec bin/nocha-runs start weather            # run it now, in the background (or /run weather in Nocha)
@@ -68,35 +67,22 @@ post = "channel"                  # its result is a post in its channel
 # max_minutes = 20               # a run is stopped after this long (default 20, at most 55)
 # template = "study"              # the template it was made from (below)
 
-[rules]                           # only for a job with less than its agent: nothing that isn't listed. Without
-                                  # this table it can do what its agent can
-web = true                        # search and read web pages
-agents = false                    # start helper agents
-shell = false                     # run any command; false: only `commands`
-read = ["job", "notes"]           # places it may read
-write = ["job:data"]              # places it may write: the only ones, enforced by the system
-commands = ["video-search"]       # with shell = false: a tool in the code's bin/, or a program on PATH
-# calendar = true                 # it's given today's events (Settings → Calendar), titles and times;
-                                  # with web = true, a page could send it out
-# connectors = ["github"]         # services it may use, by their id in Settings → Connectors
+[rules]                           # optional: a job can already use all your notes, the web and your connectors
+# calendar = true                 # it's given today's events (Settings → Calendar), titles and times
+# commands = ["cargo"]            # programs on PATH it may run (Nocha's own tools it has anyway)
+# shell = true                    # any command
+# write = ["job:scratch"]         # a folder of its own to work in, besides data/
+# connectors = ["github"]         # its runs may also use this one's ticked tools that change things
 ```
 
-**Places** are `job` (its folder), `job:<folder>` (e.g. `job:data`), `notes` (the whole vault) and
-`notes:<folder>` (e.g. `notes:Study`; `notes:{daily}` is your daily notes' folder, whatever nocha.toml's
-`[folders]` calls it). `read` and `write` take a list of places.
-
-**What "enforced" means:** a run gets these rules, as far as its agent has them too, and nothing else, and no
-questions asked. The run is also confined by the operating system (Landlock): it may write only its
-`write` places and Pi's own folder, and a shell command can't write anywhere else either
-([What a job can do](what-a-job-can-do.md)). Check what a job may
-do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel in Nocha.
+The operating system holds a run to your notes, its own folder and the web: nothing else on this computer
+([what a job can do](what-a-job-can-do.md)). `bin/nocha exec bin/job-config <name>` prints what a job has, and so does the ⓘ in its channel.
 
 **Connectors** are services with an MCP server, such as Notion or GitHub. In Settings → Connectors, press Connect: Notion, Linear
 and Todoist open their own page to allow it, and GitHub's steps take you to its token page. Any other goes by its address: with a
-key, or its own sign-in page if that takes apps it doesn't know. Tick the tools jobs may use (those it says only read are
-ticked to start with). Then give it to a job: Ask Nocha for a job that uses it, tick it in New job, or write `connectors`
-in `job.toml` (its agent needs it too). That page also shows which jobs and agents can use each one, and the web; so does
-each row on Agents. A job whose connector was removed doesn't run, and says why in ~alerts.
+key, or its own sign-in page if that takes apps it doesn't know. Tick the tools agents may use (those it says only read are
+ticked to start with). Every agent and job has them then. Ticked tools that change things work when you talk to an agent, and in a
+job's own runs only if its `job.toml` names the connector.
 [How they're held](what-a-job-can-do.md#connectors).
 
 <a id="running-a-job-on-pi"></a>
@@ -163,8 +149,8 @@ Settings → AI (`http://localhost:11434` for Ollama on this computer), then pic
 A run never gets the server's address or key: Nocha passes its chat requests on (`lib/local_model.py`), and
 nothing else, so a run can't delete a model.
 
-A run gets the job's rules, and a conversation also your instructions for the notes
-and `nocha.toml`'s `[conversations]`. `read`, `write` and `web` are also held by the operating system. Pi has no permission
+A conversation also gets your instructions for the notes
+and `nocha.toml`'s `[conversations]`. Where a run may read, write and connect is also held by the operating system. Pi has no permission
 rules of its own, so Nocha adds them (`lib/pi-rules.ts`): with `shell = false`, one plain command at a
 time (no `;`, pipes, redirects or `$`). Web search is the provider's own for `openai`
 and `openai-codex` models. The others search with [Exa](https://exa.ai), at most 50 times a run: free up to a
@@ -177,11 +163,10 @@ however many of its times went by (`CATCH_UP` in `lib/scheduler.py`).
 **Agents.** Every job belongs to an agent, who posts it: a Tutor for several lessons, a Journal for
 the daily review and the check-in. An agent is `agents/<id>/` in the data folder: `agent.toml`
 (`label`, `icon`, `about`), `soul.md` (who it is: every run of its jobs reads it first, before the
-job's own `instructions.md`, which win where they differ) and `limits.toml` (what it can reach, in its DM and its jobs,
-the same keys as `[rules]`; none: the web and the job's own folder). A job has that, or less with `[rules]` of its
-own, never more (docs/what-a-job-can-do.md, "An agent's limits"). Make and change
+job's own `instructions.md`, which win where they differ) and `limits.toml` (programs it may
+run, `commands` and `shell` as in `[rules]`; most need none). Make and change
 them on the Agents page, or with `bin/nocha exec bin/agent` (`new`, `edit`, `delete`, `move <job> <agent>`,
-`pause`, `resume`, `schedule`, `timezone`, `needs`, `loses`, `widen`); each change is checked and committed.
+`pause`, `resume`, `schedule`, `timezone`); each change is checked and committed.
 
 After changing `schedule` by hand, `bin/nocha exec bin/job-schedule <name>` checks it and gives the next run; the
 scheduler reads it again within a minute. Other changes need nothing: each run reads `job.toml` fresh.
@@ -247,13 +232,6 @@ start writing; anything else that edits notes (Obsidian, git, a script) shows as
 Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `JOB_NAME`, `NOCHA_HOME`
 (the data folder) and `NOTES_DIR` (the vault) set, and `NOCHA_CODE` (Nocha's code).
 
-- **`prepare`** gathers what the run should start from: today's note, the last results, Nocha's
-  database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
-  "nothing to do today": the run is skipped quietly. Any other non-zero exit fails the run. Try it with
-  `bin/nocha exec bin/job-prepare <name> [args]`. For a job with the web it can open only the notes the job's
-  rules name, and no logs, backups or conversations (`lib/prepare.py`). One job may have both the web and your notes; to search
-  about private ones without that risk, use two jobs, as `picks-topics` and
-  `picks` do: one without the web writes what to look for, the other reads that.
 - **`after`** gets the result file's path. It runs outside the run's confinement, as your own code, so
   it can do what the run itself may not. daily-review's checks the new note and archives the old one.
   A failure is reported in the run.

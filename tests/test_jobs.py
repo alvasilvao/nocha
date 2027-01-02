@@ -26,13 +26,13 @@ commands = ["video-search"]
 ''')
         self.assertEqual((j.label, j.icon, j.schedule, j.post, j.template), ("Football", "⚽", ["07:30", "Sat 10:00"], {"kind": "channel"}, None))
         self.assertEqual(j.channel_name, "football")
-        self.assertEqual(j.rules.commands, ["video-search"])
+        self.assertEqual(j.rules.commands, ["note", "page", "video-search"])
 
     def test_defaults(self):
         j = make_job("plain", "")
         self.assertEqual((j.label, j.icon, j.schedule, j.post), ("plain", "🤖", [], {"kind": "channel"}))
-        # Empty rules: nothing but the notes folder every job with a channel has (test_home_notes).
-        self.assertEqual(permissions.tool_rules(make_job("quiet", 'post = "none"\n[rules]\n')), ([], []))
+        # Empty rules from before say nothing: it has what every agent does.
+        self.assertEqual(make_job("quiet", 'post = "none"\n[rules]\n').rules, make_job("quiet", 'post = "none"\n').rules)
 
     def test_one_that_posted_in_general_has_its_own_channel(self):
         j = make_job("recap", 'label = "Weekly recap"\npost = "general"\n')
@@ -178,18 +178,11 @@ class Gallery(unittest.TestCase):
 
 class Rules(unittest.TestCase):
     def test_rules_become_permissions_with_full_paths(self):
-        j = make_job("p", '''[rules]
-web = true
-agents = true
-read = ["job", "notes:Topics"]
-write = ["job:data", "notes:Study"]
-commands = ["note", "git log"]
-''')
+        j = make_job("p", '[rules]\ncommands = ["note", "git log"]\n')
         allow, deny = permissions.tool_rules(j)
         self.assertEqual(deny, [])
         for rule in ["WebSearch", "WebFetch", "Agent", "Glob", "Grep",
-                     f"Read(/{j.dir}/**)", f"Read(/{NOTES}/Topics/**)",
-                     f"Edit(/{j.dir}/data/**)", f"Edit(/{NOTES}/Study/**)",
+                     f"Read(/{j.dir}/**)", f"Read(/{NOTES}/**)", f"Edit(/{j.dir}/data/**)", f"Edit(/{NOTES}/**)",
                      f"Bash({CODE}/bin/note:*)", "Bash(git log:*)"]:
             self.assertIn(rule, allow)
         self.assertNotIn("Bash", allow)
@@ -201,8 +194,8 @@ commands = ["note", "git log"]
 
     def test_write_places(self):
         j = make_job("w", 'post = "none"\n[rules]\nwrite = ["job:data", "job:scratch", "notes:Study", "job"]\n')
-        self.assertEqual(permissions.writable(j), [j.dir / "data", j.dir / "scratch", NOTES / "Study", j.dir])
-        self.assertEqual(permissions.notes_places(j), [NOTES / "Study"])  # where its changes are its own (Nocha's note Changes)
+        self.assertEqual(permissions.writable(j), [j.dir / "data", j.dir / "scratch", NOTES])
+        self.assertEqual(permissions.notes_places(j), [NOTES])  # where its changes are its own (Nocha's note Changes)
         self.assertEqual(permissions.work_places(j), [j.dir / "scratch"])  # a reply may use these; not data/, not the folder
 
     def test_a_run_cant_be_given_its_own_setup_to_write(self):
@@ -215,9 +208,7 @@ commands = ["note", "git log"]
         old = dict(jobs.FOLDERS)
         try:
             jobs.FOLDERS["daily"] = "Journal/Days"
-            j = make_job("days", 'post = "none"\n[rules]\nwrite = ["notes:{daily}"]\n')
-            self.assertEqual(permissions.writable(j), [NOTES / "Journal" / "Days"])
-            self.assertEqual(permissions.place_words("notes:{daily}"), "your notes in Journal/Days/")
+            self.assertEqual(permissions.place_path(".", "notes:{daily}"), NOTES / "Journal" / "Days")
         finally:
             jobs.FOLDERS.clear()
             jobs.FOLDERS.update(old)
@@ -227,21 +218,10 @@ commands = ["note", "git log"]
         self.assertEqual(j.post["channel"], "daily")
 
     def test_a_place_a_link_takes_elsewhere_is_refused(self):
-        import shutil
-        j = make_job("linked", 'post = "none"\n[rules]\nwrite = ["job:data", "notes:Linked"]\nread = ["notes:Linked"]\n')
-        (j.dir / "data").mkdir(exist_ok=True)
-        (NOTES / "Linked").symlink_to(j.dir.parent)
-        try:
-            for f in (permissions.writable, permissions.readable):
-                with self.assertRaisesRegex(jobs.JobError, "is a link"):
-                    f(j)
-            (NOTES / "Linked").unlink()
-            (NOTES / "Linked").mkdir()
-            self.assertEqual(permissions.writable(j), [j.dir / "data", NOTES / "Linked"])
-        finally:
-            if (NOTES / "Linked").is_symlink():
-                (NOTES / "Linked").unlink()
-            shutil.rmtree(NOTES / "Linked", ignore_errors=True)
+        j = make_job("linked", 'post = "none"\n[rules]\nwrite = ["job:scratch"]\n')
+        (j.dir / "scratch").symlink_to(NOTES)
+        with self.assertRaisesRegex(jobs.JobError, "is a link"):
+            permissions.writable(j)
 
     def test_a_reply_may_change_only_the_schedule_of_job_toml(self):
         a = '[rules]\nweb = true\n'
@@ -307,7 +287,6 @@ class Folders(unittest.TestCase):
         self.assertEqual(self.folders('dms = "ClaudeDMs"\n')["dms"], "ClaudeDMs")
 
 
-
 class Reply(unittest.TestCase):
     """nocha.toml's `reply`: what answers replies in threads (bin/nocha-reply unless it says otherwise)."""
 
@@ -320,7 +299,6 @@ class Reply(unittest.TestCase):
         jobs.SETTINGS.write_text(before + "reply = false\n")
         with self.assertRaises(SystemExit):
             jobs.settings()
-
 
 
 class Voice(unittest.TestCase):
@@ -343,6 +321,7 @@ class Voice(unittest.TestCase):
             with self.subTest(toml=toml), self.assertRaises(SystemExit):
                 jobs.SETTINGS.write_text(self.before + "[voice]\n" + toml)
                 jobs.settings()
+
 
 if __name__ == "__main__":
     unittest.main()

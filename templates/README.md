@@ -11,10 +11,9 @@ reaches only jobs made after it. `template = "<name>"` in a `job.toml` only says
   Nocha's `lib/`, find it as the others do (`NOCHA_CODE`); modules of its own go beside it (a link to
   another template's is copied as a file). Try one with
   `bin/job-prepare <job>`.
-- `scripts.txt` (optional): what `prepare` and `after` read or change beyond the job's rules, since they
-  run unconfined. One plain sentence a line (`#` starts a comment; without the file, a general warning is shown); New job and Agents show them with the rules. Keep it true.
-- `job.toml`: a starting point for a new job (`bin/job-new <template> <job>` copies it): its rules,
-  how it posts, a default time.
+- `scripts.txt` (optional): what `prepare` and `after` read or change, since they
+  run unconfined. One plain sentence a line (`#` starts a comment; without the file, a general warning is shown). Keep it true.
+- `job.toml`: a starting point for a new job (`bin/job-new <template> <job>` copies it): how it posts, a default time.
 - `README.md`: what it does; its first line is shown by `bin/job-new --list`.
 
 A job's threads may change its `prompt.md` and `instructions.md` (its standing instructions), never its

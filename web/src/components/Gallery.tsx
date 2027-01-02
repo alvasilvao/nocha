@@ -92,7 +92,7 @@ export function Gallery({
             </label>
           )}
           <p className="text-xs text-muted-foreground">
-            Runs {when(pick.schedule)}. {pick.access.map((a) => a.text).join(' · ')}.
+            Runs {when(pick.schedule)}.
           </p>
           <Button size="sm" type="submit" disabled={busy || (!!pick.ask && !answer.trim())}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : 'Add it'}

@@ -5,8 +5,6 @@ export type ProjectInput = {
   agentName?: string
   existing: string
   instructions: string
-  web?: boolean
-  write: boolean
   remember: boolean
   sidebar?: boolean
 }
@@ -19,10 +17,9 @@ export function projectChannel(projects: ProjectLink[], note: string) {
   return projects.find((p) => !p.archived && !p.agentGone && note.startsWith(p.folder + '/'))?.channel
 }
 
-export type ProjectSettings = Pick<ProjectInput, 'name' | 'icon' | 'description' | 'instructions' | 'write'> & {
+export type ProjectSettings = Pick<ProjectInput, 'name' | 'icon' | 'description' | 'instructions'> & {
   id: number
   agentName: string
-  web: boolean
   /** The agent's opening lines were changed elsewhere: `instructions` is all it's told, name and description included. */
   custom?: boolean
   version: string

@@ -112,9 +112,9 @@ function AboutBody({ about, now, name }: { about: About; now: number; name: stri
       <h3 className={H}>{about.kind === 'agent' ? `${name} here` : 'Replies in a thread'}</h3>
       <p className="pb-2 text-xs text-muted-foreground">
         {about.kind === 'agent'
-          ? `${name === assistant ? `${name}, your default agent,` : name} answers each question in its thread. It reads your notes, and writes only where its limits on the Agents page allow. It knows its jobs and their latest posts, and changes a job's prompt, instructions or times when you ask${name === assistant ? ', and makes, changes and deletes agents and jobs' : ''}; its own instructions are on the Agents page.`
+          ? `${name === assistant ? `${name}, your default agent,` : name} answers each question in its thread. It can use all your notes, the web and your connectors. It knows its jobs and their latest posts, and changes a job's prompt, instructions or times when you ask${name === assistant ? ', and makes, changes and deletes agents and jobs' : ''}; its own instructions are on the Agents page.`
           : about.kind === 'jobs'
-            ? "The job answers, continuing the run that wrote the post. It changes its own files only when you ask (listed above), and your notes as every conversation may (below). A job with the web sees and changes only its own notes here, not the rest of yours:"
+            ? "The job's agent answers, continuing the run that wrote the post. It changes the job's files only when you ask (listed above), and your notes as every conversation may (below):"
             : about.folder
               ? 'No job posts here: a thread is just your notes on a post. Nothing answers.'
               : 'No job posts here: messages come from scripts on this machine. Nothing answers.'}
@@ -122,7 +122,7 @@ function AboutBody({ about, now, name }: { about: About; now: number; name: stri
       {about.kind !== 'notes' && <Rules r={about.vaultRules} />}
       <p className="pt-4 text-xs text-muted-foreground">
         Every conversation (a thread, a DM) follows <code>[conversations]</code> in <code>.nocha/nocha.toml</code>; a scheduled run
-        follows only its job's rules, <code>.nocha/jobs/&lt;job&gt;/job.toml</code>.
+        has the same notes and web, and the programs its <code>.nocha/jobs/&lt;job&gt;/job.toml</code> names.
       </p>
     </div>
   )

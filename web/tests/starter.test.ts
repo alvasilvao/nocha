@@ -62,10 +62,7 @@ describe('superpower your notes', () => {
     for (const name of ['picks', 'picks-topics', 'city']) expect(job(name)).not.toMatch(/^agent =/m)
     const { agents, errors } = await listAgentInfo()
     expect(errors).toEqual({})
-    expect(agents.map((a) => [a.id, a.limits?.web, /^Who I am: /.test(a.soul)])).toEqual([['nocha', true, true], ['journal', false, true], ['tutor', true, true]])
-    // Picks is two jobs: the one that reads the notes has no web.
-    expect(job('picks')).toContain('web = true')
-    expect(job('picks-topics')).toContain('web = false')
+    expect(agents.map((a) => [a.id, /^Who I am: /.test(a.soul)])).toEqual([['nocha', true], ['journal', true], ['tutor', true]])
     expect(job('daily-review')).toContain('template = "daily-review"')
     expect(job('weekly-recap')).toContain('schedule = ["Sun 22:00"]')
     expect(job('monthly-recap')).toContain('schedule = ["1st 08:00"]')
@@ -81,18 +78,14 @@ describe('superpower your notes', () => {
     expect(fs.readFileSync(started, 'utf8')).toBe('study-italian\ncity\n')
   })
 
-  it('an agent of yours called Journal keeps its limits: a job past them is Nocha’s', async () => {
-    fs.rmSync(path.join(ROOT, 'jobs', 'check-in'), { recursive: true })
-    fs.rmSync(path.join(ROOT, 'jobs', 'weekly-recap'), { recursive: true })
-    const limits = path.join(ROOT, 'agents', 'journal', 'limits.toml')
-    for (const name of ['daily-review', 'monthly-recap', 'morning']) fs.rmSync(path.join(ROOT, 'jobs', name), { recursive: true })
-    const narrow = 'web = true\nread = ["job"]\nwrite = ["job"]\n'
-    fs.writeFileSync(limits, narrow)
+  it('uses an agent of yours called Journal as it is', async () => {
+    for (const name of ['check-in', 'weekly-recap', 'daily-review', 'monthly-recap', 'morning']) fs.rmSync(path.join(ROOT, 'jobs', name), { recursive: true })
+    const file = path.join(ROOT, 'agents', 'journal', 'agent.toml')
+    const mine = fs.readFileSync(file, 'utf8')
     await startDay({ parts: ['checkin', 'recaps', 'morning'], city: '', topic: '' })
     expect(job('morning', 'instructions.md')).not.toMatch(/^- City:/m) // no city, no weather
-    expect(job('check-in')).not.toMatch(/^agent =/m)
-    expect(job('weekly-recap')).toContain('agent = "journal"')
-    expect(fs.readFileSync(limits, 'utf8')).toBe(narrow)
+    for (const name of ['check-in', 'weekly-recap']) expect(job(name)).toContain('agent = "journal"')
+    expect(fs.readFileSync(file, 'utf8')).toBe(mine)
   })
 
   it('says when the first posts come, soonest first', () => {

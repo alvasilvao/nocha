@@ -25,7 +25,6 @@ describe('a new install', () => {
     const ideas = await galleryIdeas()
     const team = ideas.find((i) => i.id === 'your-team')
     expect(team).toMatchObject({ template: 'brief', ask: 'Your team', example: 'Arsenal', needsNotes: false })
-    expect(team?.access.map((a) => a.text)).toContain('Can search and read the web')
 
     const { name } = await addIdea('your-team', 'Arsenal')
     expect(name).toBe('brief-arsenal')

@@ -36,9 +36,9 @@ hosts = []
 # jobs = "Jobs"                       # a job's channel gets its folder here: Jobs/<label>
 # dms = "DMs"                         # direct messages with your agents, a folder each: DMs/Nocha
 
-# What threads and DMs may read but not change, besides the threads' notes.
+# Folders threads and DMs may read but not change (none, unless you name some).
 # [conversations]
-# read_only = ["{jobs}"]              # folders, e.g. ["{jobs}", "Archive", "Study"]
+# read_only = ["Archive"]
 
 # Voice capture (its key: Settings → Voice; these are the defaults).
 # [voice]

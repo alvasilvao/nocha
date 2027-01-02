@@ -35,7 +35,7 @@ export function ProjectRepair({ home }: { home: Home }) {
       {problems.folderGone && <MissingFolder home={home} pending={pending} choose={(folder) => void repair({ id: p.id, folder })} />}
       {p.agentGone && (
         <section className={box}>
-          <p><b>This project’s agent was deleted.</b> Make it again to carry on the same conversations. It can read the project folder{p.remember ? ' and edit it' : ''}, without the web. You can change that, and its instructions, in Settings. Jobs it had stay with Nocha.</p>
+          <p><b>This project’s agent was deleted.</b> Make it again to carry on the same conversations. You can change its instructions in Settings. Jobs it had stay with Nocha.</p>
           <Button size="sm" disabled={pending} onClick={() => void repair({ id: p.id, agent: true })}>Make @{agentOfDm(p.channel)} again</Button>
         </section>
       )}
@@ -51,7 +51,7 @@ function MissingFolder({ home, pending, choose }: { home: Home; pending: boolean
     !notesTree.channels.some((c) => f === c.folder || f.startsWith(c.folder + '/')))
   return (
     <section className={box}>
-      <p><b>{p.folder} isn’t there any more.</b> If you moved or renamed it outside Nocha, choose where it is now. The project’s agent and its jobs get access to that folder instead. If you deleted it, look in Trash.</p>
+      <p><b>{p.folder} isn’t there any more.</b> If you moved or renamed it outside Nocha, choose where it is now. The project’s agent is told. If you deleted it, look in Trash.</p>
       <div className="flex flex-wrap items-center gap-2">
         <SearchSelect label="Project folder" value={folder} onChange={setFolder} className="min-w-48 flex-1 justify-between border"
           options={[{ value: '', label: 'Choose a folder' }, ...options.map((f) => ({ value: f, label: f }))]} />

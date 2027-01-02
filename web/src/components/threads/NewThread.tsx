@@ -16,7 +16,6 @@ import { ThreadMark } from '#/components/ThreadMark'
 import { Button } from '#/components/ui/button'
 import { Select } from '#/components/ui/select'
 import { ask } from '#/functions/agent'
-import { getNoteReach } from '#/functions/agents'
 import { afterSend } from '#/lib/after-send'
 import { hasThreadAt, NEW_THREAD } from '#/lib/channel-link'
 import { ONLY_START, projectStart, START, untouched, withExample } from '#/lib/ask-project'
@@ -76,19 +75,6 @@ export function NewThread({
   const [picked, setPicked] = useState(first)
   const channel = about ? picked : first
   const who = dms.find((c) => c.id === channel)?.dm ?? firstWho
-  // What each agent may do with the note; unknown until it's answered, and then only the agent itself says.
-  const [reach, setReach] = useState<Awaited<ReturnType<typeof getNoteReach>>>({})
-  const aboutId = about?.id
-  useEffect(() => {
-    if (!aboutId) return
-    let gone = false
-    getNoteReach({ data: aboutId }).then(
-      (r) => !gone && setReach(r ?? {}),
-      () => {},
-    )
-    return () => void (gone = true)
-  }, [aboutId])
-  const can = reach[channel]
   // By the note, not the agent: picking another keeps what's typed.
   const [text, setText] = useKeptText(about ? `ask-note:${about.id}` : boxOf(channel))
   const [sending, setSending] = useState(false)
@@ -111,7 +97,6 @@ export function NewThread({
     const body = text.trim()
     if (!body || sending) return
     if (only) return void toast('Say what it should do first')
-    if (about && can && !can.reads) return void toast(`${who.label} can’t see this note`)
     setSending(true)
     try {
       if (about && !(await saveTyped(about.id))) return void toast.error('The note isn’t saved yet, so it would be read without your last changes. Try again once it is.')
@@ -168,7 +153,7 @@ export function NewThread({
                   label="Agent"
                   value={channel}
                   onChange={setPicked}
-                  options={dms.map((c) => ({ value: c.id, label: c.dm!.label, hint: reach[c.id] && !reach[c.id].reads ? 'can’t see this note' : undefined }))}
+                  options={dms.map((c) => ({ value: c.id, label: c.dm!.label }))}
                   className="border"
                 />
               ) : (
@@ -177,11 +162,7 @@ export function NewThread({
               about <b className="font-medium [overflow-wrap:anywhere]">{about.title}</b>
             </p>
             <p className="text-muted-foreground">
-              {!can || can.writes
-                ? 'Talk about it, or say what to add or change in it. The thread stays in your DMs.'
-                : can.reads
-                  ? `${who.label} can read this note but not change it. The thread stays in your DMs.`
-                  : `${who.label} can’t see this note. What it may read is in its limits, on the Agents page.`}
+              Talk about it, or say what to add or change in it. The thread stays in your DMs.
             </p>
           </>
         ) : projectFolder !== null ? (
@@ -206,7 +187,7 @@ export function NewThread({
             <p>What do you want done? Say it in your own words, and I’ll work out whether it takes an agent, a job, or both.</p>
             <ul className="space-y-1.5 text-muted-foreground">
               <li>
-                <b className="font-medium text-foreground">An agent</b> is a coworker: who it is, how it talks and what it may reach. A Tutor, say.
+                <b className="font-medium text-foreground">An agent</b> is a coworker: who it is, how it talks and what it cares about. A Tutor, say.
               </li>
               <li>
                 <b className="font-medium text-foreground">A job</b> is something an agent does on its own, at set times: a lesson every

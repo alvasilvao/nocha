@@ -62,18 +62,18 @@ const SECTIONS: Section[] = [
           <b>Projects</b>, below the Journal, lists active and archived projects. Choose <b>New project</b> there, or <b>Create project…</b> in a folder’s menu, and tell Nocha what you’re working on. You can also describe a project in Nocha’s DM. Nocha can ask follow-up questions and propose an agent, an overview, notes and scheduled jobs. Reply with changes, or choose <b>Create project</b> under the latest plan to accept it. To fill in a form instead, choose <b>Set up by hand</b> on Projects or above the message. Without an AI to answer, <b>New project</b> opens the form.
           Each project has an agent, an overview and a folder. An existing folder keeps its notes and README.
           Agent names are unique across Nocha. The name is also its @mention. You can change it separately from the project name. The default agent is <C>@nocha</C>.
-          The agent starts with access to that folder, its own DMs and the web. You can turn off web access during setup or in project settings. Turn off edits for read-only access to the project notes.
-          Ask from a note in the folder to start a thread with that agent. Use <b>Rename or move…</b> in Nocha to keep the agent’s access in sync.
+          The agent knows which folder is the project’s and works there. Like every agent, it can also use the rest of your notes and the web.
+          Ask from a note in the folder to start a thread with that agent. Use <b>Rename or move…</b> in Nocha so the agent knows where the folder went.
         </li>
         <li>
           Type <C>/:</C> in a note or message to choose a project. Select a reference like <C>/:balcony-garden</C> to open it.
-          In a question or reply, the answering agent uses the project README as background if it has access.
+          In a question or reply, the answering agent uses the project README as background.
           Use <C>@</C> to ask an agent. The project reference stays the same when you rename the project.
         </li>
         <li>
           Select a project’s name, first in its section or on <b>Projects</b>, or choose <b>Open project</b> in its section menu to see the README and recent activity.
           Search <b>Conversations</b> for messages and replies. <b>Jobs</b> has what its agent does on a schedule, when each job runs next and its latest posts. The <b>To-dos</b> tab collects open checkboxes from the folder and its subfolders.
-          Checking one updates its original note. In <b>Settings</b>, edit the project name, instructions and permissions without moving the folder or rewriting the README.
+          Checking one updates its original note. In <b>Settings</b>, edit the project name and instructions without moving the folder or rewriting the README.
           If you move the folder outside Nocha, the project page asks where it is now. It can also make a deleted agent again, and <b>Overview note</b> in <b>Settings</b> chooses another overview.
         </li>
         <li>
@@ -81,7 +81,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Automatic memory</b> asks the agent to read an editable note in project chats and record confirmed decisions and preferences there.
-          It needs write access to the project folder. Turn it off in the project’s <b>Settings</b> to keep the note without automatic updates.
+          Turn it off in the project’s <b>Settings</b> to keep the note without automatic updates.
         </li>
         <li>
           <b>Archive project…</b> in the menu of the section or the project (long-press or right-click it, there or on <b>Projects</b>) hides the section and pauses its agent’s jobs. Your notes and conversations stay in place.{' '}
@@ -210,8 +210,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           Under <b>DM agents</b> on Home, each agent answers anything you ask in the box at the bottom (who it is and its jobs are at the top, or tap its name):{' '}
-          <b>Nocha</b> (your default agent) and every one you make. It reads and writes the notes you gave it
-          on the Agents page, and knows its jobs and their latest posts; its answer comes in the thread. Ask it to change one of its jobs (what it does, its instructions,
+          <b>Nocha</b> (your default agent) and every one you make. It can use all your notes, the web and your connectors,
+          and knows its jobs and their latest posts; its answer comes in the thread. Ask it to change one of its jobs (what it does, its instructions,
           when it runs) and it does, as a thread under the job's post would. Its own name, icon and instructions are on the
           Agents page.
         </li>
@@ -543,13 +543,18 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>
-          A job is a folder with a <C>job.toml</C> and a prompt. It runs on its schedule, confined to what its rules
-          allow, and posts its result in its channel. A channel's ⓘ shows its job, its schedule and its rules.
+          A job is what an agent does on a schedule: its instructions and its times. It posts its result in its channel,
+          whose ⓘ shows the job and when it runs.
         </li>
         <li>
           Every job belongs to an <b>agent</b>: a Tutor for your lessons, a Journal for your daily notes. Its posts and
           answers are the agent's, and the agent's standing instructions go to every job of it, before the job's own.
           A new job goes to <b>Nocha</b>, the default agent, unless you pick another.
+        </li>
+        <li>
+          Every agent can read and write all your notes, search the web and use your connectors, when you talk to it and in its jobs.
+          None can reach your keys, Nocha’s own files or anything else on the computer.{' '}
+          <Link to="/permissions">What agents can reach</Link> has all of it, and the risk.
         </li>
         <li>
           <Link to="/agents">Agents</Link> lists your agents, each with <b>DM</b>, and more in its ⋯ menu. Click one (or{' '}
@@ -561,8 +566,8 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Something new</b>: tell Nocha in its DM what you want done and when (<b>Ask Nocha</b> on Agents, <b>New job</b> in an agent’s ⋯ menu, or{' '}
-          <C>/new &lt;what it should do&gt;</C>). It works out whether an agent you have can do it, and in how many jobs. One job that
-          needs no new access it makes at once; for a new agent, several jobs or more access, it says what it would make and waits
+          <C>/new &lt;what it should do&gt;</C>). It works out whether an agent you have can do it, and in how many jobs. One job
+          it makes at once; for a new agent or several jobs, it says what it would make and waits
           for your yes. Or pick from <Link to="/new-job">ideas and templates</Link>, or write one yourself there.
         </li>
         <li>

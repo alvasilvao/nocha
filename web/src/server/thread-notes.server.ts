@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import { stmt } from './db.server'
 import { asAuthor } from './note-changes.server'
 import { appendNote, fileOf, isChannelFolder, postFolder, renameNote } from './notes.server'
-import { metaOf, replyRow } from './threads.server'
+import { replyRow } from './threads.server'
 import { folders } from './paths.server'
 import { dayOfDaily } from '#/lib/daily-name'
 import { hm, ymd } from '#/lib/dates'
@@ -54,8 +54,7 @@ const stamp = (t: number) => `${ymd(new Date(t))} ${hm(new Date(t))}`
 /**
  * Appends a reply (or answer) to its thread's note, made on the first one. Posts without a note
  * (a plain message) have no thread note. Called by postMessage for every message in a thread;
- * never throws (the reply is stored either way). An answer of an agent asked with @ is only linked: it
- * may quote any of my notes, and jobs with the web read thread notes (Study/…/Threads).
+ * never throws (the reply is stored either way).
  */
 export function appendToThreadNote(messageId: number) {
   try {
@@ -64,10 +63,9 @@ export function appendToThreadNote(messageId: number) {
     const postNote = stmt('SELECT note_id FROM messages WHERE id = ?', true).get(m.thread_id) as string | null | undefined
     if (!postNote) return
     const who = `${m.author_icon ? `${m.author_icon} ` : ''}${m.author_name}`
-    const text = m.author !== 'me' && metaOf(m.meta).mention !== undefined ? `(Asked with @: [the answer](/messages/${m.id}) is in Nocha.)` : m.body.trim()
     // The thread's note gets the reply's author (me, or the job answering).
     asAuthor(m.author, m.author === 'me' ? 'nocha' : 'reply', () =>
-      appendNote(threadNoteOf(postNote), `\n**${who}** · ${stamp(m.created_at)}\n\n${text}\n`, () => `Thread on [[${postNote}]]\n`),
+      appendNote(threadNoteOf(postNote), `\n**${who}** · ${stamp(m.created_at)}\n\n${m.body.trim()}\n`, () => `Thread on [[${postNote}]]\n`),
     )
   } catch (e) {
     console.error('thread note:', e)

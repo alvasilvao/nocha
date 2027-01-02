@@ -150,7 +150,7 @@ class DefaultRules(unittest.TestCase):
         allow, deny = bot.jobs.conversation_rules()
         self.assertIn("Edit(./**)", allow)
         self.assertIn(f"Bash({BIN}/note:*)", allow)
-        for kept in ("Jobs/**", "**/Threads/**", "**/.channel", ".claude/**", ".git/**", ".obsidian/**"):
+        for kept in ("**/Threads/**", "**/.channel", ".claude/**", ".git/**", ".obsidian/**"):
             self.assertIn(f"Edit(./{kept})", deny)
 
     def test_mine_replace_the_default_but_not_what_is_never_its(self):
@@ -181,83 +181,30 @@ class DefaultRules(unittest.TestCase):
         self.assertEqual(bot.jobs.instructions_files(NOTES), [])
 
 
-class DmLimits(unittest.TestCase):
-    """A DM follows its agent's limits: it reads as the vault allows, writes only in its limits' notes
-    places and its own DM folder (never where the vault forbids), with the web and commands only as
-    far as its limits go."""
+class Dm(unittest.TestCase):
+    """A DM, with any agent: all the notes but what the vault's rules keep, the web, and Nocha's own tools."""
 
     def setUp(self):
         shutil.rmtree(NOCHA / "agents", ignore_errors=True)
-        vault_rules("Study", "Claude")
-        for d in ("Daily", "Study", "Claude", "DMs/Tutor"):
-            (NOTES / d).mkdir(parents=True, exist_ok=True)
+        vault_rules()
+        self.addCleanup(vault_rules)
 
-    def agent(self, limits):
+    def test_every_agent_the_same(self):
         a = NOCHA / "agents" / "tutor"
         a.mkdir(parents=True, exist_ok=True)
         (a / "agent.toml").write_text('label = "Tutor"\nicon = "🎓"\n')
-        (a / "limits.toml").write_text(limits)
-
-    def rules(self, spec):
-        may = bot.dm_access(spec)
-        args = bot.runner.run_rules(bot.dm_folder(spec, may), may=may)
-        perms = args
-        return may, perms["allow"], perms["deny"]
-
-    def test_it_writes_only_in_its_limits_and_its_own_folder(self):
-        self.agent('web = false\nread = ["job", "notes"]\nwrite = ["job", "notes:Daily", "notes:Study"]\n')
-        may, allow, deny = self.rules({"channel": "dm-tutor", "dmFolder": "DMs/Tutor"})
-        places = [p.relative_to(NOTES).as_posix() for p in may.write]
-        self.assertEqual(places, ["Daily", "DMs/Tutor"])  # Study: the vault keeps it from edits
-        edits = [r for r in allow if r.startswith("Edit")]
-        self.assertEqual(edits, [f"Edit(/{(NOTES / 'Daily').resolve()}/**)", f"Edit(/{(NOTES / 'DMs/Tutor').resolve()}/**)"])
-        self.assertIn("Read(./**)", allow)  # reads as the vault allows (a DM runs in it)
-        self.assertIn("Edit(./Claude/**)", deny)  # the vault's denies still hold
-        self.assertFalse(any(r.startswith("Web") for r in allow))  # web = false
-
-    def test_commands_only_as_far_as_both_go(self):
-        self.agent('commands = ["note --day", "cargo"]\n')
-        _m, allow, _d = self.rules({"channel": "dm-tutor"})
-        self.assertEqual([r for r in allow if r.startswith("Bash")], [f"Bash({BIN}/note --day:*)"])
-        self.agent('commands = []\n')
-        self.assertFalse(any(r.startswith("Bash") for r in self.rules({"channel": "dm-tutor"})[1]))
-        self.agent('shell = true\n')
-        self.assertEqual([r for r in self.rules({"channel": "dm-tutor"})[1] if r.startswith("Bash")],
-                         [f"Bash({BIN}/note:*)"])
-
-    def test_a_new_agents_default_limits_write_nowhere_in_the_notes(self):
-        # An agent without limits.toml (DEFAULT_LIMITS: the web, its jobs' own folders).
-        self.agent("")
-        (NOCHA / "agents" / "tutor" / "limits.toml").unlink()
-        may, allow, _d = self.rules({"channel": "dm-tutor", "dmFolder": "DMs/Tutor"})
-        self.assertEqual(may.limits.write, ["job"])
-        self.assertEqual([p.relative_to(NOTES).as_posix() for p in may.write], ["DMs/Tutor"])
-        self.assertIn("WebSearch", allow)
-
-    def test_assistant_writes_the_notes_the_vault_allows(self):
-        # Nocha without limits.toml (ASSISTANT_LIMITS: all the notes), its DM in DMs/Nocha/.
-        may, allow, _d = self.rules({"channel": "dm-nocha", "dmFolder": "DMs/Nocha"})
-        self.assertTrue(may.web and may.all_notes)  # the one exception (lib/access.py)
-        self.assertEqual(may.limits.write, ["job", "notes"])
-        self.assertTrue(any(r.startswith("Edit") for r in allow))
-        self.assertIn("WebSearch", allow)
-
-    def test_a_dm_folder_outside_the_vault_is_ignored(self):
-        self.agent('write = ["job"]\n')
-        self.assertEqual(bot.dm_access({"channel": "dm-tutor", "dmFolder": "../nocha"}).write, [])
-        self.assertEqual(bot.dm_access({"channel": "dm-tutor", "dmFolder": "/etc"}).write, [])
-
-    def test_the_prompt_says_where_it_may_write(self):
-        self.agent('write = ["job", "notes:Daily"]\n')
-        may = bot.dm_access({"channel": "dm-tutor", "dmFolder": "DMs/Tutor"})
-        text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-tutor", "text": "hi", "dmContext": "Tutor.\n"}, False,
-                              may=may)
-        self.assertIn("only in: `Daily/`, `DMs/Tutor/`", text)
+        rules = lambda c: bot.runner.run_rules(NOTES, may=bot.access.dm(bot.agents.load_agent(c)))  # noqa: E731
+        tutor = rules("tutor")
+        self.assertEqual(tutor, rules("nocha"))
+        for rule in ("Read(./**)", "Edit(./**)", "WebSearch", "Agent", f"Bash({BIN}/note:*)"):
+            self.assertIn(rule, tutor["allow"])
+        vault_rules("Archive")  # what I keep from conversations stays kept
+        self.assertIn("Edit(./Archive/**)", rules("tutor")["deny"])
 
     def test_the_prompt_says_how_to_run_its_commands(self):
         # Nocha's limits allow the vault's `note`: the prompt names it as the rule matches it
         # (a call through a variable, or behind cd or &&, is refused).
-        rules = bot.runner.run_rules(bot.NOTES, may=bot.dm_access({"channel": "dm-nocha"}))
+        rules = bot.runner.run_rules(bot.NOTES, may=bot.access.dm(bot.agents.load_agent("nocha")))
         note = bot.runner.allowed_commands(rules)
         self.assertTrue(note, "the test vault allows a command")
         text = reply_prompt.prompt_for({"agent": "claude", "channel": "dm-nocha", "text": "hi"}, False,

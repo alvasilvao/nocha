@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { agentsPage, housekeeping, limitsNeeded, moveJob, newAgent, pauseJob, scheduleJob, editAgent, deleteAgent, editJob, deleteJob } from '#/server/agents.server'
+import { agentsPage, housekeeping, moveJob, newAgent, pauseJob, scheduleJob, editAgent, deleteAgent, editJob, deleteJob } from '#/server/agents.server'
 import { ROOT, db } from '#/server/db.server'
 import { syncFeeds } from '#/server/feeds.server'
 import { postMessage } from '#/server/messages.server'
@@ -33,9 +33,6 @@ describe('the Agents page', () => {
     // Times in ms, as every page's dates are.
     expect(rust.next).toBeGreaterThan(Date.now())
     expect(rust.when).toBe('daily 05:00')
-    // What it may do, in plain words, on every job: without rules of its own, what its agent can.
-    expect(rust.access.map((x) => x.text)).toContain('Can run: note, page, video-search')
-    expect(rust.access.length).toBeGreaterThan(1)
   })
 
   it('makes an agent, moves jobs to it, and its posts are its', async () => {
@@ -71,18 +68,11 @@ describe('the Agents page', () => {
     await expect(scheduleJob('swedish', ['06:00', '06:30'])).rejects.toThrow(/hour apart/)
   })
 
-  it('gives an agent a soul and limits, and says what widening them adds', async () => {
-    const wide = { web: true, agents: false, shell: false, read: ['job', 'notes:Study'], write: ['job'], commands: ['cargo'] }
-    expect((await limitsNeeded(null, wide)).beyond).toEqual(['reading your notes in Study/', 'running cargo'])
-    const { id } = await newAgent({ label: 'Coach', icon: '🏃', soul: 'A calm coach.', limits: wide })
-    const coach = (await agentsPage()).agents.find((a) => a.id === id)!
-    expect(coach.soul).toBe('A calm coach.')
-    expect(coach.limits?.read).toEqual(['job', 'notes:Study'])
-    expect(coach.limitsAccess.map((x) => x.text)).toContain('Can run: cargo')
-    expect((await limitsNeeded(id, { ...wide, read: ['job', 'notes:Daily'] })).beyond).toEqual(['reading your notes in Daily/'])
-    // A job moved to it goes without what it doesn't have, and it says so.
-    job('diary', 'label = "Diary"\n[rules]\nread = ["job", "notes:Daily"]\n')
-    expect((await moveJob('diary', id)).held).toEqual(['reading your notes in Daily/'])
+  it('gives an agent a soul, and a moved job to it', async () => {
+    const { id } = await newAgent({ label: 'Coach', icon: '🏃', soul: 'A calm coach.' })
+    expect((await agentsPage()).agents.find((a) => a.id === id)).toMatchObject({ soul: 'A calm coach.', limitsError: '' })
+    job('diary', 'label = "Diary"\n')
+    expect(await moveJob('diary', id)).toEqual({ job: 'diary', agent: id })
     fs.rmSync(path.join(ROOT, 'jobs', 'diary'), { recursive: true, force: true })
     await deleteAgent(id)
   })

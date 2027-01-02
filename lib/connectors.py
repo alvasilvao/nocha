@@ -1,11 +1,12 @@
-"""Connectors: MCP servers a job may use (Settings → Connectors; `connectors` in a job's [rules]).
+"""Connectors: MCP servers every agent may use (Settings → Connectors). When a job runs on its own, only the tools that
+change nothing, as the server says, unless its [rules] name the connector.
 
     connectors.json in the data folder: [{id, name, url, tools: [{name, description, schema, readOnly, on}]}]
     CONNECTOR_<ID>_KEY with Nocha's keys: what it signs in with, sent as a Bearer token; or a sign-in on the service's
     own page (lib/connector_auth.py)
 
 A run never connects to one. It asks its proxy (lib/netproxy.py, CONNECTORS_HOST), and this process, which started the
-run, does the calling: so the run never has the key, and can use only the connectors its rules name and the tools I
+run, does the calling: so the run never has the key, and can use only the tools I
 ticked. What the tools say of themselves is kept from when I added the connector: a server can't change it later by
 itself, only when I press Read again.
 
@@ -337,13 +338,13 @@ def _text(part):
 
 
 def run_tools(ids):
-    """The tools a run with these connectors gets: [{name (the run's: github__list_issues), connector, tool, description, schema}]."""
+    """The tools a run with these connectors gets (`github`, or `github:read` for those its server says change nothing): [{name (the run's: github__list_issues), connector, tool, description, schema}]."""
     out, names = [], set()
     for c in all_connectors() if ids else []:
-        if c["id"] not in ids:
+        if c["id"] not in ids and f"{c['id']}:read" not in ids:
             continue
         for t in c["tools"]:
-            if not t["on"]:
+            if not t["on"] or (c["id"] not in ids and not t.get("readOnly")):
                 continue
             # What providers take as a name: 64 letters, digits, _ and -.
             base = re.sub(r"[^A-Za-z0-9_-]", "_", f"{c['id']}__{t['name']}")[:64]
@@ -361,7 +362,7 @@ class Connectors:
 
     def __init__(self, ids):
         self.found = {t["name"]: t for t in run_tools(ids)}
-        self.servers = {c["id"]: server_of(c) for c in all_connectors() if c["id"] in ids}
+        self.servers = {c["id"]: server_of(c) for c in all_connectors() if {c["id"], f"{c['id']}:read"} & set(ids)}
         self.left, self.lock = MAX_CALLS, threading.Lock()
 
     def __call__(self, asked):

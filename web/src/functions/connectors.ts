@@ -1,7 +1,6 @@
 // Server functions for Settings → Connectors (server/connectors.server.ts). A key goes in and never comes back out.
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeader } from '@tanstack/react-start/server'
-import { whoUses } from '#/server/agents.server'
 import { addConnector, chooseTools, connectTo, listConnectors, refreshConnector, removeConnector, signInReturn, signInSaid } from '#/server/connectors.server'
 
 export type { Connector } from '#/server/connectors.server'
@@ -32,9 +31,6 @@ export const connectService = createServerFn({ method: 'POST' })
 
 /** How the sign-in I'm back from went; null when there was none. */
 export const getSignInSaid = createServerFn({ method: 'POST' }).handler(() => signInSaid())
-
-/** Which jobs and agents can use the web, and each connector. */
-export const getWhoUses = createServerFn({ method: 'GET' }).handler(() => whoUses())
 
 export const readConnectorAgain = createServerFn({ method: 'POST' })
   .validator(idOf)

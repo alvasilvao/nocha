@@ -1,33 +1,27 @@
-// Settings → Connectors: services a job can use (MCP servers), which of their tools, and which jobs and agents have them, or the web.
-import { Link, useRouter } from '@tanstack/react-router'
-import { ExternalLink, Globe, Loader2, Plug, RefreshCw, Trash2 } from 'lucide-react'
+// Settings → Connectors: services every agent can use (MCP servers), and which of their tools.
+import { ExternalLink, Loader2, Plug, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { askConfirm } from '#/components/Ask'
-import { askNocha } from '#/components/threads/NewThread'
 import { Body, Group, Row } from '#/components/settings/parts'
 import { Button } from '#/components/ui/button'
-import { addNewConnector, connectService, forgetConnector, getConnectors, getSignInSaid, getWhoUses, readConnectorAgain, setConnectorTools } from '#/functions/connectors'
+import { addNewConnector, connectService, forgetConnector, getConnectors, getSignInSaid, readConnectorAgain, setConnectorTools } from '#/functions/connectors'
 import type { Connector } from '#/functions/connectors'
 import { SERVICES } from '#/lib/connector-services'
 import type { Service } from '#/lib/connector-services'
 import { backgroundFailed, failed } from '#/lib/notice'
-import type { Users } from '#/lib/reach'
 
 const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : url)
 const field = 'field h-9 w-full px-3 text-sm'
-const NOBODY: Users = { jobs: [], agents: [], dms: [] }
 
 export function ConnectorSettings() {
   const [list, setList] = useState<Connector[] | null>(null)
-  const [uses, setUses] = useState<Awaited<ReturnType<typeof getWhoUses>> | null>(null)
   const [form, setForm] = useState({ name: '', url: '', key: '' })
   const [busy, setBusy] = useState<string | null>(null)
   // The service whose key is being pasted.
   const [pasting, setPasting] = useState<string | null>(null)
   useEffect(() => {
     getConnectors().then(setList, (e: unknown) => backgroundFailed(e, "Couldn't read your connectors"))
-    getWhoUses().then(setUses, (e: unknown) => backgroundFailed(e, "Couldn't read who uses them"))
     if (window.location.hash !== '#back') return
     // Back from a service's page.
     window.history.replaceState(window.history.state, '', window.location.pathname)
@@ -63,10 +57,9 @@ export function ConnectorSettings() {
       "Couldn't connect it",
     )
   const remove = async (c: Connector) => {
-    const using = uses?.connectors[c.id]?.jobs.map((j) => j.label) ?? []
     const ok = await askConfirm({
       title: `Remove ${c.name}?`,
-      body: `Nocha forgets its ${c.signedIn ? 'sign-in' : 'key'}.${using.length ? ` ${using.join(', ')} ${using.length === 1 ? 'uses it and stops' : 'use it and stop'}, saying why in ~alerts, until you add it again under the same name.` : ' No job uses it.'}`,
+      body: `Nocha forgets its ${c.signedIn ? 'sign-in' : 'key'}, and your agents can’t use it any more.`,
       action: 'Remove',
     })
     if (ok)
@@ -87,7 +80,7 @@ export function ConnectorSettings() {
           <Row
             before={<Plug className="size-4 text-muted-foreground" />}
             label={hostOf(c.url)}
-            hint={c.lost ? <span className="text-destructive">Its sign-in is over: jobs can’t use it until you sign in again</span> : c.signedIn ? 'Signed in' : c.hasKey ? 'With a key' : 'Needs no key'}
+            hint={c.lost ? <span className="text-destructive">Its sign-in is over: agents can’t use it until you sign in again</span> : c.signedIn ? 'Signed in' : c.hasKey ? 'With a key' : 'Needs no key'}
           >
             {c.signedIn && (
               <Button variant={c.lost ? 'default' : 'ghost'} size="sm" disabled={busy !== null} onClick={() => void add(c.id, { id: c.id })}>
@@ -108,13 +101,12 @@ export function ConnectorSettings() {
               <Trash2 />
             </Button>
           </Row>
-          {uses && <UsedBy what={c.name} users={uses.connectors[c.id] ?? NOBODY} />}
           <Tools c={c} busy={busy !== null} onChange={(tools) => void run(c.id, async () => put(await setConnectorTools({ data: { id: c.id, tools } })), "Couldn't save it")} />
         </Group>
       ))}
 
       {list && left.length > 0 && (
-        <Group title={list.length ? 'Add a service' : 'Services'} note="A sign-in or a key stays on the computer Nocha runs on, and no job sees it.">
+        <Group title={list.length ? 'Add a service' : 'Services'} note="Every agent can use it once it’s connected. Its sign-in or key stays on the computer Nocha runs on, and no agent sees it.">
           {left.map((s) => (
             <div key={s.name}>
               <Row label={s.name} hint={s.about}>
@@ -169,12 +161,6 @@ export function ConnectorSettings() {
         </Body>
       </Group>
 
-      {uses && (
-        <Group title="The web" note="Nocha’s own search and page reading, apart from any connector.">
-          <Row before={<Globe className="size-4 text-muted-foreground" />} label="Web search" hint={uses.web.dms.length ? `In direct messages too: ${uses.web.dms.join(', ')}` : 'No agent has it in direct messages'} />
-          <UsedBy what="the web" users={uses.web} />
-        </Group>
-      )}
     </>
   )
 }
@@ -212,14 +198,14 @@ function PasteKey({ s, busy, onAdd }: { s: Service; busy: boolean; onAdd: (key: 
   )
 }
 
-/** The tools jobs may use, ticked. */
+/** The tools agents may use, ticked. */
 function Tools({ c, busy, onChange }: { c: Connector; busy: boolean; onChange: (tools: string[]) => void }) {
   return (
     <details className="p-3">
       <summary className="cursor-pointer">
         {c.tools.filter((t) => t.on).length} of {c.tools.length} tools ticked
       </summary>
-      <p className="mt-2 text-xs text-muted-foreground">Jobs with this connector may use the ticked ones, without asking you. Those {c.name} says only read were ticked for you.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Agents may use the ticked ones without asking you. Those {c.name} says only read were ticked for you. A job that runs on its own never gets one that may change things: only an agent you’re talking to does.</p>
       <ul className="mt-2 space-y-2">
         {c.tools.map((t) => (
           <li key={t.name}>
@@ -242,65 +228,4 @@ function Tools({ c, busy, onChange }: { c: Connector; busy: boolean; onChange: (
       </ul>
     </details>
   )
-}
-
-/** The jobs that have it, each a link to its row on Agents; then the agents whose other jobs could be given it. */
-function UsedBy({ what, users }: { what: string; users: Users }) {
-  const router = useRouter()
-  return (
-    <div className="space-y-1.5 p-3">
-      <div className="text-xs font-medium text-muted-foreground">Jobs that can use it</div>
-      {users.jobs.length ? (
-        <ul className="flex flex-wrap gap-1.5">
-          {users.jobs.map((j) => (
-            <li key={j.name}>
-              <Link to="/agents" hash={`job-${j.name}`} title={`${j.agent}’s job`} className="inline-flex rounded-full border px-2 py-0.5 text-xs hover:bg-accent">
-                {j.icon} {j.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm">
-          None yet.{' '}
-          <button type="button" className="text-primary underline" onClick={() => askNocha(router)}>
-            Ask Nocha for one
-          </button>
-        </p>
-      )}
-      {users.agents.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Agents that may give their jobs {what}:{' '}
-          {users.agents.map((a, i) => (
-            <span key={a.id}>
-              {i > 0 && ', '}
-              <Link to="/agents" hash={`agent-${a.id}`} className="underline underline-offset-2 hover:text-foreground">
-                {a.label}
-              </Link>
-            </span>
-          ))}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/** Which connectors a job, or an agent's jobs, may use; nothing when none is set up. One that's gone stays, to untick. */
-export function ConnectorChoice({ chosen, onChange }: { chosen: string[]; onChange: (ids: string[]) => void }) {
-  const [list, setList] = useState<Connector[]>([])
-  useEffect(() => {
-    getConnectors().then(setList, () => {})
-  }, [])
-  const rows = [...list.map((c) => ({ id: c.id, name: c.name })), ...chosen.filter((id) => !list.some((c) => c.id === id)).map((id) => ({ id, name: id }))]
-  return rows.map((c) => (
-    <label key={c.id} className="flex items-start gap-2">
-      <input
-        type="checkbox"
-        className="mt-1"
-        checked={chosen.includes(c.id)}
-        onChange={(e) => onChange(e.target.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))}
-      />
-      <span>Use the connector {c.name}</span>
-    </label>
-  ))
 }

@@ -6,13 +6,12 @@
     post = "channel"                      # "none", or { thread = "daily", under = "{daily}/{date}" }
     max_minutes = 20                      # a run is stopped after this long (default 20)
 
-    [rules]                               # only for a job with less than its agent; none: what its agent can
-    web = true
-    agents = false                        # may start helper agents
-    shell = false                         # any command (true), or only `commands`
-    read = ["job", "notes"]               # places: job, job:<folder>, notes, notes:<folder>
-    write = ["job:data"]
-    commands = ["video-search"]           # names: a tool in bin/, or a program on PATH
+    [rules]                               # only what reaches past what every agent has (lib/permissions.py)
+    commands = ["cargo"]                  # programs on this computer it may run
+    shell = false                         # any command
+    write = ["job:scratch"]               # a work folder of its own, besides data/
+    calendar = true                       # today's events, in its prompt
+    connectors = ["github"]               # it may also change things there when it runs on its own
 
 Next to it: prompt.md (what the job does), and optionally instructions.md (my standing instructions,
 added to the prompt; a thread may change them), prepare and after, or gather.py
@@ -22,12 +21,9 @@ which template it was made from: its prompt and scripts were copied from templat
 
 Every job belongs to an agent (`agent = "tutor"`; none: the default agent, Nocha). In the data
 folder, agents/<id>/ has agent.toml (its name, icon and what it's for), soul.md (who it is: every run
-of its jobs reads it first) and limits.toml (what it can reach, in its DM and its jobs, the same keys as [rules]; none:
-ASSISTANT_LIMITS for Nocha, DEFAULT_LIMITS for any other). A job has less than its agent, never more: of what its
-[rules] name it gets what the agent has too (fit). `paused = true` keeps a job's times but doesn't run it.
+of its jobs reads it first) and, for an agent with programs of its own, limits.toml (`commands`, `shell`). `paused = true` keeps a job's times but doesn't run it.
 
-Every run of a job with a job.toml follows its rules (runner.run_rules) and writes only to its
-`write` places, enforced by the OS too (runner.run, confine). Places and command names, never
+Every run is held to what an agent has (runner.run_rules): the notes, the web and its own folder, enforced by the OS too (runner.run, confine). Places and command names, never
 this machine's paths: lib/permissions.py turns them into Pi's rules here. The agents are in lib/agents.py, and
 what a new job is made from in lib/gallery.py.
 """
@@ -40,10 +36,10 @@ import re
 from nocha_home import (  # noqa: F401
     AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_file, daily_files, DAILY_FORMAT, daily_id, daily_original, DAILY_REFUSED, daily_setup, DAILY_SETUP, default_model, DEFAULT_FOLDERS,
     default_instructions, DEFAULT_VOICE, ENGINES, env_value, conversation_rules, FOLDERS, git, HELP, how_nocha_works, how_notes_work,
-    is_time_zone,    instructions_files, JobError, JOBS, in_use, KEYS, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
+    is_time_zone,    instructions_files, JobError, JOBS, in_use, KEPT, KEYS, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
     SETTINGS, settings, STATE, TEMPLATES, time_zone, toml_text, tomllib, use_time_zone, VOICE, with_folders, with_model,
 )
-from permissions import access, beyond, inherited, tool_rules, RULE_KEYS, Rules, rules_from, within, writable
+from permissions import of_job, tool_rules, RULE_KEYS, Rules, rules_from, writable
 from agents import agent_exists, agent_of, all_agents, DEFAULT_AGENT, limits, load_agent, soul
 
 MANIFEST = "job.toml"
@@ -92,8 +88,6 @@ class Job:
     pinned: bool = False             # job.toml says its engine: it keeps to it whatever is in use
     timezone: str = ""               # where its times and its runs' dates are; "": wherever I am (Settings → Profile)
     gather: str = ""                 # what its gather.py uses: "web" or "notes" ("": it has none)
-    own_rules: bool = True           # it has [rules]; else it may do what its agent can
-    held: tuple = ()                 # what its [rules] name that its agent doesn't have, in words (fit)
 
     @property
     def channel_name(self):
@@ -134,10 +128,7 @@ def load(name_or_dir):
     d = pathlib.Path(name_or_dir) if isinstance(name_or_dir, pathlib.Path) else job_dir(name_or_dir)
     if not (d / MANIFEST).is_file():
         raise JobError(f"jobs/{d.name}: no {MANIFEST} (bin/job-new makes one)")
-    job = from_manifest(d, (d / MANIFEST).read_text())
-    if d.resolve().parent == JOBS.resolve():
-        job = fit(job)
-    return job
+    return from_manifest(d, (d / MANIFEST).read_text())
 
 
 def from_manifest(d, text):
@@ -185,10 +176,8 @@ def from_manifest(d, text):
     r = m.get("rules", {})
     if not isinstance(r, dict) or set(r) - set(RULE_KEYS):
         raise JobError(f"{where}: [rules] holds only {', '.join(RULE_KEYS)}")
-    rules = rules_from(r, where, d, "rules.")
-    if "rules" not in m and d.resolve().parent == JOBS.resolve():
-        rules = inherited(limits(load_agent(agent)))
-    for p in rules.write:
+    said = rules_from(r, where, d, "rules.")
+    for p in said.write:
         base, _, sub = p.partition(":")
         if base == "job" and is_setup(sub.strip("/").split("/")[0]):
             raise JobError(f"{where}: `{p}` is the job's own setup: a run can't write it (a reply in its "
@@ -197,8 +186,6 @@ def from_manifest(d, text):
     if gather:
         if gather not in GATHER_USES:
             raise JobError(f'{where}: gather is "web" or "notes" (what its {GATHER} uses)')
-        if gather == "web" and not rules.web:
-            raise JobError(f"{where}: its {GATHER} uses the web, and its rules don't have it")
         if (d / GATHER).is_symlink() or not (d / GATHER).is_file():
             raise JobError(f"{where}: it says gather, and there's no {GATHER}")
         # prepare runs unconfined and may import what's in the job's folder.
@@ -210,22 +197,11 @@ def from_manifest(d, text):
     if not all(map(any_model, own)):
         raise JobError(f'{where}: model is a Claude model ("sonnet") or pi\'s "<provider>/<model>", the provider '
                        f'one of {", ".join(PI_PROVIDERS)}')
-    model = runs_on(own_engine, own, load_agent(agent).models)
+    its = load_agent(agent)
+    model = runs_on(own_engine, own, its.models)
+    rules = of_job(limits(its), said if "rules" in m else None)
     return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused,
-               own_engine == "claude", model, own, own_engine == "pi", timezone, gather, "rules" in m)
-
-
-def fit(job):
-    """The job with what its agent can reach too, and nothing past that (job.held says what it goes without)."""
-    agent = agent_of(job)
-    lim = limits(agent)
-    held = beyond(job.rules, lim)
-    if not held:
-        return job
-    if job.gather == "web" and not lim.web:
-        raise JobError(f"jobs/{job.name}: its {GATHER} uses the web, which {agent.label} doesn't have (give it on the "
-                       "Agents page, or give the job to another agent)")
-    return dataclasses.replace(job, rules=within(job.rules, lim), held=tuple(held))
+               own_engine == "claude", model, own, own_engine == "pi", timezone, gather)
 
 
 def instructions(job):
@@ -325,8 +301,6 @@ def describe(job):
         "editable": [p.name for p in job.editable()],
         "files": {n: ({"path": str(f)} if (f := job.file(n)) else None) for n in JOB_FILES},
         "instructions": instructions(job),
-        # What it may do, in plain words (the Agents page shows it on every job).
-        "access": access(job),
         "permissions": {"allow": allow, "deny": deny},
         "writable": [str(p) for p in writable(job)],
     }

@@ -12,15 +12,15 @@ import { TimeField } from '#/components/ui/date-time'
 import { getAiStatus } from '#/functions/ai-login'
 import { Gallery } from '#/components/Gallery'
 import { getStarter } from '#/functions/starter'
-import { createCustomJob, createNewJob, getNewJobPage, newJobNeeds } from '#/functions/new-job'
-import type { Access, JobTemplate } from '#/functions/new-job'
+import { createCustomJob, createNewJob, getNewJobPage } from '#/functions/new-job'
+import type { JobTemplate } from '#/functions/new-job'
 import { DAYS, MAX_TIMES, formatEntry, ordinal, parseEntry, timesWords } from '#/lib/schedule-words'
 import type { Day, Slot } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
 
 // New job, made here: ideas from the gallery (one answer, and its first run starts at once), the templates, or one
-// written by hand; its card has every field and says what it may do: a template's rules, or what its agent can. Saying what you want is for Nocha's DM
+// written by hand; its card has every field. Saying what you want is for Nocha's DM
 // (Ask Nocha, on top). Nothing is made until Create; then run it now and watch it (server/new-job.server.ts).
 export const Route = createFileRoute('/new-job')({
   validateSearch: (s: Record<string, unknown>): { agent?: string; idea?: string; template?: string } => ({
@@ -38,9 +38,9 @@ export const Route = createFileRoute('/new-job')({
   component: NewJob,
 })
 
-/** A job from a template, or (custom) one of my own: its prompt, no template. It can do what its agent can. */
+/** A job from a template, or (custom) one of my own: its prompt, no template. */
 type Custom = { prompt: string }
-type Form = { template: JobTemplate | null; custom: Custom | null; label: string; icon: string; slots: Slot[]; timezone: string; instructions: string; web: boolean }
+type Form = { template: JobTemplate | null; custom: Custom | null; label: string; icon: string; slots: Slot[]; timezone: string; instructions: string }
 /** The job being made; its number changes with every new one, so it starts afresh. */
 type Card = { form: Form; n: number }
 
@@ -50,7 +50,7 @@ const slotsOf = (schedule: string[]) => {
 }
 
 function NewJob() {
-  const { templates, ideas, agents, starter } = Route.useLoaderData()
+  const { templates, ideas, starter } = Route.useLoaderData()
   const { agent, idea, template } = Route.useSearch()
   const router = useRouter()
   const [card, setCard] = useState<Card | null>(null)
@@ -61,11 +61,11 @@ function NewJob() {
   const show = (form: Form) => setCard({ form, n: ++count.current })
 
   const fromTemplate = (t: JobTemplate) =>
-    show({ template: t, custom: null, label: t.label, icon: t.icon, slots: slotsOf(t.schedule), timezone: '', instructions: '', web: t.web })
+    show({ template: t, custom: null, label: t.label, icon: t.icon, slots: slotsOf(t.schedule), timezone: '', instructions: '' })
 
   // A job of my own, to write: no template, its prompt is mine.
   const ownJob = () =>
-    show({ template: null, custom: { prompt: '' }, label: '', icon: '🤖', slots: slotsOf([]), timezone: '', instructions: '', web: false })
+    show({ template: null, custom: { prompt: '' }, label: '', icon: '🤖', slots: slotsOf([]), timezone: '', instructions: '' })
 
   /** Chosen below: its card is up top. */
   const choose = (pick: () => void) => {
@@ -94,7 +94,6 @@ function NewJob() {
                   form={card.form}
                   setForm={(form) => setCard({ ...card, form })}
                   agent={agent}
-                  its={agents.find((a) => a.id === (agent ?? DEFAULT_AGENT.id))}
                   onMade={(name) => setMade({ name, label: `${card.form.icon} ${card.form.label}`, fromIdea: false })}
                 />
               ) : (
@@ -133,7 +132,7 @@ function NewJob() {
                 ))}
                 <button type="button" onClick={() => choose(() => ownJob())} className="rounded-lg border border-dashed bg-card p-2 text-left hover:bg-accent">
                   <div className="font-medium">✍️ Write it yourself</div>
-                  <div className="text-xs text-muted-foreground">What it does every run. It can do what its agent can.</div>
+                  <div className="text-xs text-muted-foreground">What it does every run, in your words.</div>
                 </button>
               </div>
             </details>
@@ -159,20 +158,17 @@ function postWords(post: JobTemplate['post'] | undefined) {
   return 'It posts its result in its own channel.'
 }
 
-/** The job before it's made: every field, and what it may do. */
+/** The job before it's made: every field. */
 function Review({
   form,
   setForm,
   onMade,
   agent,
-  its,
 }: {
   form: Form
   setForm: (f: Form) => void
   onMade: (name: string) => void
   agent?: string
-  /** The agent it's for, and what it can reach. */
-  its?: { label: string; access: Access[] }
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -181,27 +177,17 @@ function Review({
   const setSlot = (i: number, p: Partial<Slot>) => set({ slots: form.slots.map((s, j) => (j === i ? { ...s, ...p } : s)) })
   const entries = form.slots.filter((s) => s.days.length).map(formatEntry)
 
-  // What it needs past its agent's limits: asked before anything is widened (only I widen them).
-  const [needs, setNeeds] = useState<{ beyond: string[]; agent: string } | null>(null)
-  const create = async (widen = false) => {
+  const create = async () => {
     setBusy(true)
     setError(null)
     try {
       const own = form.custom
-      if (!widen && !own) {
-        const n = await newJobNeeds({ data: { template: form.template!.name, web: form.web, agent } })
-        if (n.beyond.length) {
-          setNeeds(n)
-          return
-        }
-      }
-      setNeeds(null)
       const { name } = own
         ? await createCustomJob({
             data: { label: form.label, icon: form.icon, schedule: entries, timezone: form.timezone, prompt: own.prompt, instructions: form.instructions, agent },
           })
         : await createNewJob({
-            data: { template: form.template!.name, label: form.label, icon: form.icon, schedule: entries, timezone: form.timezone, instructions: form.instructions, web: form.web, agent, widen },
+            data: { template: form.template!.name, label: form.label, icon: form.icon, schedule: entries, timezone: form.timezone, instructions: form.instructions, agent },
           })
       onMade(name)
       void router.invalidate()
@@ -213,7 +199,6 @@ function Review({
   }
 
   const words = entries.length ? timesWords(entries, form.timezone) : 'Pick at least one day.'
-  const plain = form.template ? (form.web ? form.template.access : form.template.accessNoWeb) : (its?.access ?? [])
 
   return (
     <section className="space-y-4 rounded-xl border bg-card p-4">
@@ -296,55 +281,14 @@ function Review({
         />
       </label>
 
-      <div className="space-y-1 rounded-lg border p-3">
-        <div className="text-xs font-medium text-muted-foreground">{form.custom ? `What it may do: what ${its?.label ?? 'its agent'} can` : 'What it may do (its rules; it can’t change them)'}</div>
-        <ul className="space-y-0.5">
-          {plain.map((a) => (
-            <li key={a.text} className={cn(a.wide && 'text-destructive')}>
-              {a.wide ? '⚠️ ' : '· '}
-              {a.text}
-            </li>
-          ))}
-        </ul>
-        {form.template?.web && (
-          <label className="flex items-center gap-2 pt-1 text-xs">
-            <input type="checkbox" checked={form.web} onChange={(e) => set({ web: e.target.checked })} />
-            May use the web (off: it works from what it has, and a page can’t steer it)
-          </label>
-        )}
-        <p className="text-xs text-muted-foreground">
-          {postWords(form.template?.post)} Anything else is refused.{' '}
-          <Link to="/help" hash="jobs" className="underline">
-            How jobs are kept to their rules
-          </Link>
-        </p>
-      </div>
+      <p className="text-xs text-muted-foreground">
+        {postWords(form.template?.post)} It can use your notes, the web and your connectors, as every agent can.{' '}
+        <Link to="/permissions" className="underline">What agents can reach</Link>
+      </p>
 
-      {needs ? (
-        <div className="space-y-2 rounded-lg border border-warning/60 bg-warning/5 p-3">
-          <p className="font-medium">This job needs more than {needs.agent} has</p>
-          <ul className="space-y-0.5">
-            {needs.beyond.map((b) => (
-              <li key={b}>⚠️ {b}</li>
-            ))}
-          </ul>
-          <p className="text-xs text-muted-foreground">
-            Allowing it gives this to {needs.agent}: it can then use it in its other jobs and when you talk to it. Or pick another agent for it on the Agents page.
-          </p>
-          <div className="flex gap-2">
-            <Button size="sm" onClick={() => void create(true)} disabled={busy}>
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Allow it for {needs.agent} and create
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setNeeds(null)} disabled={busy}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button onClick={() => void create()} disabled={busy || !entries.length || !form.label.trim()}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Create
-        </Button>
-      )}
+      <Button onClick={() => void create()} disabled={busy || !entries.length || !form.label.trim()}>
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Create
+      </Button>
       {error && <p className="text-destructive">{error}</p>}
     </section>
   )

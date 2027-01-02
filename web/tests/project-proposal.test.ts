@@ -16,7 +16,7 @@ import { read, vault } from './helpers'
 const channel = 'dm-nocha'
 const plan = {
   do: 'propose-project', name: 'Garden', agentName: 'garden', description: 'Grow herbs', icon: '🌱',
-  instructions: 'Help with sowing.', overview: '## Priorities\nPlant basil', write: true, remember: true,
+  instructions: 'Help with sowing.', overview: '## Priorities\nPlant basil', remember: true,
   notes: [{ title: 'Seeds', body: 'Basil' }],
   jobs: [{ label: 'Garden review', schedule: ['Sun 09:00'], prompt: 'Check the planting log.' }],
 }
@@ -38,7 +38,7 @@ it('shows only a proposal until confirmation, then creates the scoped agent, not
   expect(projectLinks()).toEqual([])
   expect(read('Projects/Garden/Seeds')).toBeNull()
   const review = threadRows(id)!.replies[0].body
-  expect(review).toContain('web on')
+  expect(review).toContain('memory on')
   expect(review).toContain('Sun 09:00')
   expect(review).toContain('Plant basil')
   expect(review).toContain('Create project')
@@ -47,23 +47,21 @@ it('shows only a proposal until confirmation, then creates the scoped agent, not
   expect(result).toContain('[Open project]')
   expect(result).toContain('Scheduled Garden review')
   expect(projectLinks()).toMatchObject([{ channel: 'dm-garden', remember: 1 }])
-  expect((await listAgentInfo()).agents.find((a) => a.id === 'garden')?.dm?.web).toBe(true)
+  expect((await listAgentInfo()).agents.map((a) => a.id)).toContain('garden')
   expect(read('Projects/Garden/README')).toContain('Plant basil')
   expect(read('Projects/Garden/Seeds')).toContain('Basil')
   expect((await listJobs()).jobs.find((j) => j.name === 'garden-review')?.agent).toBe('garden')
 })
 
-it('accepts only the revised proposal, preserving existing files and disabling memory for read-only access', async () => {
+it('accepts only the revised proposal, preserving existing files, without a memory', async () => {
   const id = propose(plan)
-  const { id: replyTo } = await sendReply(id, 'Yes, but use Work without edits or jobs')
+  const { id: replyTo } = await sendReply(id, 'Yes, but use Work without a memory or jobs')
   expect(projectLinks()).toEqual([])
   clearRuns()
-  const revised = { ...plan, existing: 'Work', web: false, write: false, remember: false, jobs: [] }
+  const revised = { ...plan, existing: 'Work', remember: false, jobs: [] }
   postMessage({ channel, threadId: id, body: 'Revised.', meta: { replyTo, projectProposal: revised } })
-  expect(threadRows(id)!.replies.at(-1)!.body).toContain('web off')
+  expect(threadRows(id)!.replies.at(-1)!.body).toContain('memory off')
   await sendReply(id, 'Create project')
-  const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === projectLinks()[0].channel)
-  expect(agent?.dm?.web).toBe(false)
   expect(projectLinks()).toMatchObject([{ folder: 'Work', memory: null }])
   expect(read('Work/README')).toBe('Keep this')
   expect(read('Work/Seeds')).toBe('My seeds')
@@ -112,12 +110,12 @@ it('says a folder can’t be used before I see the plan, and tells the agent why
   expect(answer.body).not.toContain('Reply **Create project**')
   expect(metaOf(answer.meta)).toMatchObject({ projectProposal: null, projectResult: true })
   expect(threadPage(taken)!.plan).toBeNull()
-  await createProject({ name: 'Work', icon: '💼', description: '', existing: 'Work', instructions: '', write: false, remember: false })
+  await createProject({ name: 'Work', icon: '💼', description: '', existing: 'Work', instructions: '', remember: false })
   expect(threadRows(propose({ ...plan, existing: 'Work' }))!.replies[0].body).toContain('already has a project')
 })
 
 it('shows the name the agent will get when the proposed one is taken', async () => {
-  await createProject({ name: 'Work', agentName: 'busy', icon: '💼', description: '', existing: 'Work', instructions: '', write: false, remember: false })
+  await createProject({ name: 'Work', agentName: 'busy', icon: '💼', description: '', existing: 'Work', instructions: '', remember: false })
   const id = propose({ ...plan, agentName: 'busy', jobs: [] })
   expect(threadRows(id)!.replies[0].body).toContain('`@busy-2`')
   await sendReply(id, 'yes')

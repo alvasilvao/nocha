@@ -25,7 +25,7 @@ import { read, vault } from './helpers'
 // Each change runs bin/agent, a few times in some tests: over 5 s on a slow computer (GitHub's).
 vi.setConfig({ testTimeout: 30_000 })
 
-const input = { name: 'Garden', icon: '🌱', existing: '', description: 'Grow herbs', instructions: projectInstructions, write: true, remember: true }
+const input = { name: 'Garden', icon: '🌱', existing: '', description: 'Grow herbs', instructions: projectInstructions, remember: true }
 
 beforeEach(() => {
   db.exec('DELETE FROM projects; DELETE FROM sections')
@@ -39,7 +39,7 @@ it('creates a project with an agent, overview and folder, independent of the sid
     { kind: 'channel', ref: channel }, { kind: 'note', ref: overview }, { kind: 'folder', ref: 'Projects/Garden' }, { kind: 'note', ref: 'Projects/Garden/Memory' },
   ] }])
   const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)
-  expect(agent?.dm).toMatchObject({ web: true, all_notes: false, reads: 'Projects/Garden/', writes: 'Projects/Garden/' })
+  expect(agent?.soul).toContain('The project folder is Projects/Garden.')
   expect(await dmContext(channel)).toContain(overview + '.md')
   deleteSection(section)
   expect(projectChannel(projectLinks(), 'Projects/Garden/Beds/Plan')).toBe(channel)
@@ -47,13 +47,11 @@ it('creates a project with an agent, overview and folder, independent of the sid
   await expect(createProject(input)).rejects.toThrow(/already/)
 })
 
-it('adopts an existing folder read-only and keeps its README', async () => {
-  const { overview, channel } = await createProject({ ...input, name: 'Desk', existing: 'Work', write: false })
+it('adopts an existing folder and keeps its README', async () => {
+  const { overview } = await createProject({ ...input, name: 'Desk', existing: 'Work' })
   expect(overview).toBe('Work/Readme')
   expect(read(overview)).toBe('Keep this')
   expect(read('Work/Plan')).toBe('old')
-  const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)
-  expect(agent?.dm).toMatchObject({ all_notes: false, reads: 'Work/', writes: '' })
 })
 
 it('rejects invalid folder selections before making anything', async () => {
@@ -68,17 +66,16 @@ it('creates an overview when adopting a folder without one and leaves its notes 
   expect(read('Garden/Seeds')).toBe('Basil')
 })
 
-it('moves a project with its parent and tracks a renamed overview without widening access', async () => {
-  const { channel, overview } = await createProject({ ...input, name: 'Yard', write: false })
+it('moves a project with its parent and tracks a renamed overview', async () => {
+  const { channel, overview } = await createProject({ ...input, name: 'Yard' })
   moveNoteTo(overview, 'Projects/Yard', 'Start')
   await moveFolderTo('Projects', '🌿 Outside')
   await moveFolderTo('🌿 Outside/Yard', 'Outside/Herbs')
   const agent = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)!
-  expect(agent.dm).toMatchObject({ all_notes: false, reads: 'Outside/Herbs/', writes: '' })
   expect(agent.soul).toContain('The project folder is Outside/Herbs.')
   expect(await dmContext(channel)).toContain('Outside/Herbs/Start.md')
   expect(projectChannel(projectLinks(), 'Outside/Herbs/Start')).toBe(channel)
-  expect(sections()[0].items.map((i) => i.ref)).toEqual([channel, 'Outside/Herbs/Start', 'Outside/Herbs'])
+  expect(sections()[0].items.map((i) => i.ref)).toEqual([channel, 'Outside/Herbs/Start', 'Outside/Herbs', 'Outside/Herbs/Memory'])
   expect(() => moveNoteTo('Outside/Herbs/Start', 'Work', 'Start')).toThrow(/overview/)
   await expect(moveFolderTo('Outside/Herbs', 'Work')).rejects.toThrow(/already/)
   expect(read('Outside/Herbs/Start')).toContain('Grow herbs')
@@ -111,23 +108,6 @@ it('archives a section intact and resumes only jobs paused by archiving', async 
   expect(sections()).toEqual(before)
   expect(projectChannel(projectLinks(), overview)).toBe(channel)
   expect(await paused()).toEqual(['summer'])
-})
-
-it('rolls back earlier agents when a job still needs the old folder', async () => {
-  const first = await createProject({ ...input, name: 'Orchard' })
-  const second = await createProject({ ...input, name: 'Beds' })
-  const dir = path.join(ROOT, 'jobs', 'water')
-  fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Water"\nagent = "beds"\n[rules]\nweb = false\nread = ["""notes:Projects/Beds"""]\n')
-  fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check the beds.\n')
-  await expect(moveFolderTo('Projects', 'Outside')).rejects.toThrow(/change its job.toml first/)
-  const { agents } = await listAgentInfo()
-  for (const p of [first, second]) {
-    const folder = path.dirname(p.overview)
-    expect(agents.find((a) => 'dm-' + a.id === p.channel)?.dm?.reads).toBe(folder + '/')
-    expect(read(p.overview)).toContain('Grow herbs')
-    expect(projectChannel(projectLinks(), p.overview)).toBe(p.channel)
-  }
 })
 
 it('hides the shortcut independently of project activity and preserves the section across archive', async () => {
@@ -182,14 +162,6 @@ it('asks before changing the overview, with memory on or off, and when named els
   }
 })
 
-it('does not make or enable memory for a read-only agent', async () => {
-  const { channel, memory } = await createProject({ ...input, name: 'No edits', write: false })
-  expect(memory).toBeNull()
-  expect(await dmContext(channel)).toContain('Automatic project memory is off')
-  expect(await dmContext(channel)).not.toContain('Change the project overview')
-  await expect(setProjectMemory(projectLinks()[0].id, true)).rejects.toThrow(/permission/)
-})
-
 it('shows only this folder’s open tasks and changes the source checkbox', async () => {
   vault({ 'Yard/README': '# Seeds', 'Yard/Beds/Plan': '- [ ] Sow basil\n- [x] Get pots', 'Yardwork/Plan': '- [ ] Outside' })
   const { id } = await createProject({ ...input, name: 'Yard', existing: 'Yard', remember: false })
@@ -217,16 +189,14 @@ it('finds earlier replies without including hidden messages or other chats', asy
 })
 
 it('edits the agent and section, preserves the README and detects stale settings', async () => {
-  const { id, overview } = await createProject({ ...input, name: 'Flowers', web: false })
+  const { id, overview } = await createProject({ ...input, name: 'Flowers' })
   const original = read(overview)
   const settings = (await projectHome(id))!.settings!
-  expect(settings).toMatchObject({ description: input.description, instructions: input.instructions, write: true, web: false })
-  const changes = { ...settings, name: 'Roses', instructions: 'Be brief.', write: false, web: true }
+  expect(settings).toMatchObject({ description: input.description, instructions: input.instructions })
+  const changes = { ...settings, name: 'Roses', instructions: 'Be brief.' }
   await updateProject(changes)
   const home = (await projectHome(id))!
-  expect(home.settings).toMatchObject({ name: 'Roses', instructions: 'Be brief.', write: false, web: true })
-  expect(home.access).toMatchObject({ writes: '', reads: 'Projects/Flowers/', web: true })
-  expect(home.project.remember).toBe(0)
+  expect(home.settings).toMatchObject({ name: 'Roses', instructions: 'Be brief.' })
   expect(sections()[0].name).toContain('Roses')
   expect(read(overview)).toBe(original)
   await expect(updateProject(settings)).rejects.toThrow(/Reload/)
@@ -248,7 +218,6 @@ it('keeps Nocha separate from a same-named project and moves references on renam
   expect(renamed.conversations.rows.map((r) => r.id)).toEqual([message])
   expect(sections()[0].items).toContainEqual({ kind: 'channel', ref: 'dm-nocha-dev' })
   expect(db.prepare('SELECT channel_id FROM messages WHERE id=?').pluck().get(other)).toBe('dm-nocha')
-  expect(renamed.access?.writes).toBe('Projects/Nocha/')
   expect((await listAgentInfo()).agents.every((a) => a.label === a.id)).toBe(true)
 })
 
@@ -280,30 +249,15 @@ it('resolves independent, stable references and only sends requested overview lo
   expect(renderMarkdown(text)).toContain('href="/projects/' + id + '"')
 })
 
-const jobToml = (name: string) => fs.readFileSync(path.join(ROOT, 'jobs', name, 'job.toml'), 'utf8')
-
-it('moves a project with the jobs its proposal made, and puts both back when another one can’t move', async () => {
+it('moves a project its proposal made, with its job', async () => {
   await acceptProject(projectProposal({
-    do: 'propose-project', name: 'Apiary', icon: '🐝', agentName: 'apiary', description: 'Bees', instructions: 'Help', write: true, remember: false,
+    do: 'propose-project', name: 'Apiary', icon: '🐝', agentName: 'apiary', description: 'Bees', instructions: 'Help', remember: false,
     overview: 'Hives', jobs: [{ label: 'Hive review', schedule: ['Sun 09:00'], prompt: 'Look at the hives' }],
   }))
   await moveFolderTo('Projects/Apiary', 'Projects/Bees')
-  expect(jobToml('hive-review')).toContain('"notes:Projects/Bees"')
-  const { jobs, errors } = await listJobs()
+  const { errors } = await listJobs()
   expect(errors['hive-review']).toBeUndefined()
-  expect(jobs.find((j) => j.name === 'hive-review')?.rules.read).toContain('notes:Projects/Bees')
-
-  // Shorter than Bees, so its agent is changed after: what's written like this isn't moved, and no longer fits.
-  await createProject({ ...input, name: 'Ivy' })
-  const dir = path.join(ROOT, 'jobs', 'ivy-check')
-  fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(path.join(dir, 'job.toml'), 'label = "Ivy"\nagent = "ivy"\n[rules]\nweb = false\nread = ["""notes:Projects/Ivy"""]\n')
-  fs.writeFileSync(path.join(dir, 'prompt.md'), 'Check.\n')
-  await expect(moveFolderTo('Projects', 'Elsewhere')).rejects.toThrow(/change its job.toml first/)
-  expect(jobToml('hive-review')).toContain('"notes:Projects/Bees"')
-  const agent = (await listAgentInfo()).agents.find((a) => a.id === 'apiary')
-  expect(agent?.dm?.reads).toBe('Projects/Bees/')
-  fs.rmSync(dir, { recursive: true })
+  expect((await listAgentInfo()).agents.find((a) => a.id === 'apiary')?.soul).toContain('The project folder is Projects/Bees.')
 })
 
 it('keeps a project while its agent’s file doesn’t read', async () => {
@@ -350,7 +304,7 @@ it('keeps a hidden project’s place when the other sections are put in order', 
 it('follows a renamed overview and takes its folder from where it was moved outside Nocha', async () => {
   const { id, channel, section } = await createProject({ ...input, name: 'Meadow' })
   await acceptProject(projectProposal({
-    do: 'propose-project', name: 'Hayfield', icon: '🌾', agentName: 'hayfield', description: 'Hay', instructions: 'Help', write: true, remember: false,
+    do: 'propose-project', name: 'Hayfield', icon: '🌾', agentName: 'hayfield', description: 'Hay', instructions: 'Help', remember: false,
     overview: 'Hay', jobs: [{ label: 'Hay review', schedule: ['Sun 09:00'], prompt: 'Look' }],
   }))
   const at = (p: string) => path.join(NOTES_DIR, p)
@@ -370,14 +324,14 @@ it('follows a renamed overview and takes its folder from where it was moved outs
   const home = (await projectHome(id))!
   expect(home.project).toMatchObject({ folder: 'Outside', overview: 'Outside/Start', memory: 'Outside/Memory', remember: 1, channel })
   expect(home.problems.folderGone).toBe(false)
-  expect(home.access).toMatchObject({ reads: 'Outside/', writes: 'Outside/' })
+  expect((await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)?.soul).toContain('The project folder is Outside.')
   expect(home.settings).toMatchObject({ custom: false, instructions: input.instructions })
   expect(sections().find((s) => s.id === section)?.items.map((i) => i.ref)).toEqual([channel, 'Outside/Start', 'Outside', 'Outside/Memory'])
 
   const hay = projectLinks().find((p) => p.name === 'Hayfield')!
   fs.renameSync(at('Projects/Hayfield'), at('Hay'))
   await relinkProjectFolder(hay.id, 'Hay')
-  expect(jobToml('hay-review')).toContain('"notes:Hay"')
+  expect((await listAgentInfo()).agents.find((a) => a.id === 'hayfield')?.soul).toContain('The project folder is Hay.')
 })
 
 it('chooses another overview only from the project’s folder', async () => {
@@ -391,7 +345,7 @@ it('chooses another overview only from the project’s folder', async () => {
   expect(refs).not.toContain(overview)
 })
 
-it('moves a project without its agent, then makes the agent again with its conversations and no more access', async () => {
+it('moves a project without its agent, then makes the agent again with its conversations', async () => {
   const { id, channel } = await createProject({ ...input, name: 'Canal', remember: false })
   const thread = postMessage({ channel, body: 'Before', author: 'me' })
   await expect(renewProjectAgent(id)).rejects.toThrow(/has its agent/)
@@ -402,7 +356,6 @@ it('moves a project without its agent, then makes the agent again with its conve
   const home = (await projectHome(id))!
   expect(home.project).toMatchObject({ channel, folder: 'Canal' })
   expect(home.project.agentGone).toBeUndefined()
-  expect(home.access).toMatchObject({ web: false, all_notes: false, reads: 'Canal/', writes: '' })
   expect(home.conversations.rows.map((r) => r.id)).toEqual([thread])
   expect(projectChannel(projectLinks(), 'Canal/README')).toBe(channel)
 })
@@ -460,47 +413,22 @@ it('restores a project archived before its other jobs were noted', async () => {
   expect((await listJobs()).jobs.find((j) => j.name === 'older-job')?.paused).toBe(false)
 })
 
-it('shows memory as on only while its note is there and the agent may write it', async () => {
-  const { id, channel, memory } = await createProject({ ...input, name: 'Loft' })
+it('shows memory as on only while its note is there', async () => {
+  const { id, memory } = await createProject({ ...input, name: 'Loft' })
   const on = () => projectLinks().find((p) => p.id === id)!.remember
   expect(on()).toBe(1)
   const gone = trashNote(memory!)!
   expect(on()).toBe(0)
   restoreTrashed(gone)
   expect(on()).toBe(1)
-  const { id: agent, limits } = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)!
-  await editAgent(agent, { limits: { ...limits!, write: ['job'] } })
-  expect(on()).toBe(0)
-  await editAgent(agent, { limits: limits! })
-  expect(on()).toBe(1)
   await moveFolderTo('Projects/Loft', 'Loft')
   expect(on()).toBe(1)
-})
-
-it('moves folders a project’s agent was given besides its own', async () => {
-  vault({ 'Top/Shared/Ref': 'x', 'Top/Plot/Plan': 'y', 'Far/Plan': 'z' })
-  const give = async (channel: string) => {
-    const { id, limits } = (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)!
-    await editAgent(id, { limits: { ...limits!, read: [...limits!.read, 'notes:Top/Shared'] } })
-  }
-  const reads = async (channel: string) => (await listAgentInfo()).agents.find((a) => 'dm-' + a.id === channel)!.dm!.reads
-  const inside = await createProject({ ...input, name: 'Plot', existing: 'Top/Plot' })
-  const far = await createProject({ ...input, name: 'Far', existing: 'Far' })
-  await give(inside.channel)
-  await give(far.channel)
-  await moveFolderTo('Top', 'New')
-  expect(await reads(inside.channel)).toBe('New/Plot/, New/Shared/')
-  expect(await reads(far.channel)).toBe('Far/, New/Shared/')
-  expect((await projectHome(inside.id))!.settings!.custom).toBe(false)
-  await moveFolderTo('New/Shared', 'Shared')
-  expect(await reads(inside.channel)).toBe('New/Plot/, Shared/')
-  expect(await reads(far.channel)).toBe('Far/, Shared/')
 })
 
 it('puts a new project in the projects folder already there, whatever its letters', async () => {
   vault({ 'projects/Old/Plan': 'x' })
   expect((await createProject({ ...input, name: 'Case' })).overview).toBe('projects/Case/README')
-  const plan = projectProposal({ do: 'propose-project', name: 'Cased', icon: '📁', agentName: 'cased', description: 'D', instructions: 'I', write: true, remember: false, overview: 'O', notes: [{ title: 'Log', body: 'L' }] })
+  const plan = projectProposal({ do: 'propose-project', name: 'Cased', icon: '📁', agentName: 'cased', description: 'D', instructions: 'I', remember: false, overview: 'O', notes: [{ title: 'Log', body: 'L' }] })
   expect(plan.review).toContain('projects/Cased')
   await acceptProject(plan)
   expect(read('projects/Cased/Log')).toContain('L')

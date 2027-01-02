@@ -16,13 +16,12 @@ import agents
 import dm_actions
 import gather
 import jobs
-import permissions
 import scheduler
 from dm_actions import Refused
 
 # Each: the fields it needs, and those it may have.
 PLANS = {
-    "propose-job": ({"label", "schedule", "prompt", "script", "uses", "does"}, {"agent", "icon", "instructions", "access", "timezone"}),
+    "propose-job": ({"label", "schedule", "prompt", "script", "uses", "does"}, {"agent", "icon", "instructions", "calendar", "timezone"}),
     "propose-script": ({"job"}, {"script", "uses", "does", "remove"}),
 }
 SCRIPT_MAX, LINE_MAX, DOES_MAX = 12_000, 160, 500
@@ -51,6 +50,7 @@ def checked(plan):
         needs = needs | {"script", "uses", "does"}
     if missing := sorted(k for k in needs if not plan.get(k)):
         raise Refused(f"The plan needs {', '.join(missing)}")
+    plan = {k: v for k, v in plan.items() if k not in dm_actions.GONE}
     if extra := sorted(set(plan) - needs - may - {"do"}):
         raise Refused(f"The plan doesn't take {', '.join(extra)}")
     plan = {k: v for k, v in plan.items() if k != "remove" or remove}
@@ -59,10 +59,6 @@ def checked(plan):
         dm_actions._checked({"do": "new-job", **{k: v for k, v in plan.items() if k not in ("do", "script", "uses", "does")}})
         plan["label"] = plain(plan["label"], 60)
         readable(plan.get("icon", ""), "icon", lines=False)
-        for p in [x for k in ("read", "write", "commands") for x in plan.get("access", {}).get(k, []) if isinstance(x, str)]:
-            plain(p, 200)
-            if "\n" in p:
-                raise Refused("A folder's name is one line")
         for k, most in (("prompt", 8000), ("instructions", 4000)):
             if k in plan:
                 if len(plan[k].strip()) > most:
@@ -128,29 +124,22 @@ def current(job):
     return (job.dir / jobs.GATHER).read_text() if job.gather else ""
 
 
-def place_words(uses, rules):
-    if uses == "web":
-        return "uses the web. Sees none of your notes, nor this job's results"
-    return "no web. Can read: " + escaped(", ".join(permissions.place_words(p) for p in dict.fromkeys([*rules.read, *rules.write])))
+def place_words(uses):
+    return ("uses the web. Sees none of your notes, nor this job's results" if uses == "web"
+            else "no web. Can read your notes and this job's folder")
 
 
 def review(plan):
     """What I see under the answer: all that my yes makes."""
     if plan["do"] == "propose-job":
         agent = dm_actions._agent(plan.get("agent") or agents.DEFAULT_AGENT)
-        limits = agents.limits(agent)
-        rules = dm_actions._rules(plan["access"], "job:data", limits) if "access" in plan else permissions.inherited(limits)
-        if plan["uses"] == "web" and not rules.web:
-            raise Refused("The script uses the web: the job's access must have it too")
-        more = permissions.beyond(rules, limits)
         icon = "".join(list(plan.get("icon", "").strip())[:4]) or "🤖"
         zone = f" (always {escaped(plan['timezone'])} time)" if plan.get("timezone") else ""
         parts = [f"**New job · {escaped(icon)} {escaped(plan['label'])}** · {escaped(agent.label)}'s · {' · '.join(plan['schedule'])}{zone}",
-                 escaped(dm_actions._words(rules)),
-                 *([f"{escaped(agent.label)}'s other jobs and its DM can then also use: {escaped(', '.join(more))}."] if more else []),
                  "**What it does every run**", fenced(plan["prompt"].strip(), "text"),
                  *(["**Instructions**", fenced(plan["instructions"].strip(), "text")] if plan.get("instructions", "").strip() else []),
-                 f"**Its script** · runs first, {place_words(plan['uses'], rules)}", escaped(plan["does"]), fenced(plan["script"], "python"),
+                 *(["**Its prompt also has today’s events** from your calendar"] if plan.get("calendar") else []),
+                 f"**Its script** · runs first, {place_words(plan['uses'])}", escaped(plan["does"]), fenced(plan["script"], "python"),
                  "Reply **Create job** to confirm, or tell me what to change. I then try the script once: the job starts only if it works."]
     else:
         job = jobs.load(plan["job"])
@@ -163,13 +152,11 @@ def review(plan):
         else:
             if (job.dir / "prepare").exists():
                 raise Refused(f"`{job.name}` has a `prepare` of its own, which you change yourself: it can't have a script of mine too")
-            if plan["uses"] == "web" and not job.rules.web:
-                raise Refused("The script uses the web, and this job doesn't have it")
             if old == plan["script"] and job.gather == plan["uses"]:
                 raise Refused("That's the script it has already")
             change = "\n".join(list(difflib.unified_diff(old.splitlines(), plan["script"].splitlines(), lineterm="", n=3))[2:])
             was = f" (until now: {'the web' if job.gather == 'web' else 'your notes'})" if old and job.gather != plan["uses"] else ""
-            parts = [f"{head} · {'change its script' if old else 'a script of its own'} · runs first, {place_words(plan['uses'], job.rules)}{was}",
+            parts = [f"{head} · {'change its script' if old else 'a script of its own'} · runs first, {place_words(plan['uses'])}{was}",
                      escaped(plan["does"]), fenced(change, "diff") if old and change else fenced(plan["script"], "python"),
                      "Reply **Use script** to confirm, or tell me what to change. I try it once first: "
                      + ("the one it has stays if it doesn't work." if old else "nothing changes if it doesn't work.")]
@@ -265,7 +252,7 @@ HOW = (
     "needs. With nothing new to do it exits 10: the run is skipped, and costs nothing. When something is wrong (a page that "
     "changed, no data) it must fail with a clear error, never print less: I'm told in ~alerts. "
     "One with the web that fails is run again after 1 and 5 minutes, so it needs no retries of its own. It has 60 seconds. `uses` is "
-    "`web` (urllib works; it sees none of my notes, nor the job's own folder) or `notes` (reads what the job may, under "
+    "`web` (urllib works; it sees none of my notes, nor the job's own folder) or `notes` (reads my notes and the job's folder, under "
     "the folders in `NOTES_DIR` and `JOB_DIR`; no network): never both. Files it writes in the folder it starts in, with plain "
     "names, are there the next time (what it already gave, say), once the run has worked. Nothing else can be written. "
     "`does`: what it does, in a sentence or two in plain words.")
@@ -282,8 +269,7 @@ def dm_text():
     return "\n".join([
         f"A job can have a script that runs before it. {WHEN} You can't make one at once: propose it, as the only action in the block. "
         "The app shows me the plan with all of the script, asks for my yes, then tries it.",
-        "- `propose-job`: as `new-job` with a prompt (label, schedule, timezone?, prompt, agent?, icon?, instructions?, access?), and script, uses, does. "
-        "For a script that uses the web, its agent, and access if you give it, have the web too.",
+        "- `propose-job`: as `new-job` with a prompt (label, schedule, timezone?, prompt, agent?, icon?, instructions?, calendar?), and script, uses, does.",
         "- `propose-script`: job, script (the whole file), uses, does: a script for a job there is, or a new version of it "
         f"(read its `{jobs.GATHER}` first). Or job and `\"remove\": true`.",
         HOW,
@@ -298,6 +284,5 @@ def thread_text(job):
            if job.gather else "You can have a script that runs before you.")
     return (f"- {has} {WHEN} When I ask for one, or for a change to it, propose it: say why in a line, and end with one block like this, with the whole "
             "file. The app shows me all of it and asks for my yes, then tries it:\n\n```nocha\n"
-            + json.dumps([{"do": "propose-script", "uses": "web" if job.rules.web else "notes", "does": "…", "script": "import json\n…"}], ensure_ascii=False)
-            + f"\n```\n\n  To remove it: `[{{\"do\": \"propose-script\", \"remove\": true}}]`. {HOW}"
-            + ("" if job.rules.web else " You don't have the web, so yours can only use `notes`."))
+            + json.dumps([{"do": "propose-script", "uses": "web", "does": "…", "script": "import json\n…"}], ensure_ascii=False)
+            + f"\n```\n\n  To remove it: `[{{\"do\": \"propose-script\", \"remove\": true}}]`. {HOW}")

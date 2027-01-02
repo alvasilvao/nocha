@@ -151,7 +151,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   prompt, Pause, Change times, move to another agent and Run now (`web/src/server/agents.server.ts`, through `bin/agent` and
   `bin/nocha-runs`). The housekeeping is in Settings → Housekeeping. `/schedule` redirects here.
 - **Agents** (`agents/<id>/` in the data folder: `agent.toml` with `label`, `icon` and `about`, and
-  optionally `soul.md`, who it is, and `limits.toml`, what it can reach, in its DM and its jobs): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
+  optionally `soul.md`, who it is, and `limits.toml`, programs it may run): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
   `nocha`, the default agent, which needs no folder, and has a soul of its own in `lib/agents.py` until you write one).
   Superpower your notes makes two more, Journal and Tutor (`web/src/server/starter.server.ts`). A job's posts and answers are shown as its
   agent (the post's `channelInfo.bot`, and the channel remembers it); the agent's soul goes into
@@ -201,8 +201,7 @@ an item (quotes it). The thread opens as its own screen on the phone, as a pane 
 wide screen, with the post folded on top. Your reply starts the reply command (`nocha.toml`'s `reply`, default `bin/nocha-reply`), which runs
 `bin/bot-reply` as a process of its own (3 GB / 20 min limits, confined with Landlock; with
 `reply = ""` nothing answers): it continues the run's conversation in `jobs/<job>/`
-with **only the rules from its `job.toml`** (no connectors; `lib/reply-prompt.md`)
-**minus its write rules**, and posts the answer in the thread.
+with what every agent can reach (`lib/access.py`; `lib/reply-prompt.md`), but not the job's results, and posts the answer in the thread.
 
 **A thread can change its job's setup, when you ask** ("from now on…", "run at 23:00"): its
 `prompt.md`, `instructions.md` (its standing instructions)
