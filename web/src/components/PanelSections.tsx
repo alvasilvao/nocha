@@ -19,7 +19,7 @@ import { ReorderList } from '#/components/ReorderList'
 import type { ReorderItem } from '#/components/ReorderList'
 import { MenuItems } from '#/components/MessageMenu'
 import type { MenuAction, MenuModel } from '#/components/MessageMenu'
-import { RowMenu } from '#/components/RowMenu'
+import { PageMenu, RowMenu } from '#/components/RowMenu'
 import { fillSection } from '#/components/SectionDialogs'
 import { FolderMenu, NoteMenu, useNotes } from '#/components/note-actions'
 import type { Notes, Tree } from '#/components/note-actions'
@@ -219,6 +219,7 @@ function OneSection({
           )}
         </div>
         <CollapsibleContent className={sectionRows}>
+          {project && !editing && <ProjectRow project={project} />}
           {editing && items.length > 1 ? (
             <ReorderList items={items.map(asReorder)} onMove={(keys) => void save(() => sortSection({ data: { id, items: keys.map(fromKey) } }))} />
           ) : (
@@ -246,6 +247,21 @@ const asReorder = (i: Found): ReorderItem =>
     : i.kind === 'folder'
       ? { id: i.key, label: i.name, icon: <FolderMark strokeWidth={2.25} /> }
       : { id: i.key, label: noteName(i.note.title), icon: <NoteSign id={i.note.id} strokeWidth={2.25} /> }
+
+/** The way to a project's page, first in its section. Not one of its items: it stays first, and can't be taken out. */
+function ProjectRow({ project }: { project: ProjectLink }) {
+  const ui = useParts()
+  return (
+    <PageMenu title={project.name}>
+      {(ref, menuOpen) => (
+        <Link {...projectLink(project.id)} ref={ref} data-menu={menuOpen ? '' : undefined} className={cn(sidebarRow, ui.panelLink, rowMenuLook, 'md:gap-1.5')}>
+          <ProjectMark className={sidebarIcon} />
+          <span className="truncate">{project.name}</span>
+        </Link>
+      )}
+    </PageMenu>
+  )
+}
 
 /** A folder's or a note's row. */
 function NotesItem({ item, notes, section }: { item: Exclude<Found, { kind: 'channel' }>; notes: Notes; section: PanelSection }) {

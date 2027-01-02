@@ -71,7 +71,7 @@ const SECTIONS: Section[] = [
           Use <C>@</C> to ask an agent. The project reference stays the same when you rename the project.
         </li>
         <li>
-          Select a project name or choose <b>Open project</b> in its section menu to see the README and recent activity.
+          Select a project’s name, first in its section or on <b>Projects</b>, or choose <b>Open project</b> in its section menu to see the README and recent activity.
           Search <b>Conversations</b> for messages and replies. <b>Jobs</b> has what its agent does on a schedule, when each job runs next and its latest posts. The <b>To-dos</b> tab collects open checkboxes from the folder and its subfolders.
           Checking one updates its original note. In <b>Settings</b>, edit the project name, instructions and permissions without moving the folder or rewriting the README.
           If you move the folder outside Nocha, the project page asks where it is now. It can also make a deleted agent again, and <b>Overview note</b> in <b>Settings</b> chooses another overview.
