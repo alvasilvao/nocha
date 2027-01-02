@@ -97,7 +97,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           The tabs (Home, Agents, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.
-          On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back.
+          On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back. The Nocha sign left of the back arrow goes straight to Home.
           Tapping the tab you're already on scrolls back to the top.
         </li>
         <li>

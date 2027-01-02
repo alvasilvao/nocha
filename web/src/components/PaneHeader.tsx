@@ -2,6 +2,7 @@ import { ConnectionStatus } from '#/components/ConnectionStatus'
 import { Link, useRouter } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
+import { HomeButton } from '#/components/HomeButton'
 import { useCanStepBack } from '#/hooks/use-can-step-back'
 import { DAY_START_PX, dayRead } from '#/lib/day-read'
 import { goBack, isTabPage, useShownPathname } from '#/lib/page-transition'
@@ -12,13 +13,15 @@ import { useParts } from '#/styles'
  * The ‹ arrow, on every width: Back, the one rule (lib/page-transition.ts), so it and the edge swipe
  * always agree: Nocha page you came from, or else Home. On a wide screen it only shows when there
  * is a page to step back to (Home's list is already on screen there); on a phone a tab page (To-do,
- * Read later) is a top level, with no arrow. A plain link to Home still, for a new tab or a long-press.
+ * Read later) is a top level, with no arrow; the other pages have Home left of it (HomeButton).
+ * A plain link to Home still, for a new tab or a long-press.
  */
 export function BackLink({ label, className, tab = false, steady = false }: { label: string; className?: string; tab?: boolean; steady?: boolean }) {
   const router = useRouter()
   const canStepBack = useCanStepBack()
   return (
     <>
+      {!tab && <HomeButton />}
       <Link
         to="/"
         aria-label={label}
