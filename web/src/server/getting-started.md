@@ -28,9 +28,9 @@ Tap a post to open its thread. Under a job's post, its agent answers. You can as
 
 # Your notes are all in one place
 
-**All notes**, in the side panel, has every note by folder. **Recent** takes you back to the last ones you opened.
+**All notes**, in the side panel, has every note by folder. **Opened by you**, under the box there, takes you back to the last ones you opened.
 
-Each kind of thing has its sign: `:` a note, `/` a folder, `~` a channel, `≈` a thread, `@` an agent and `_` the Journal.
+Each kind of thing has its sign: `:` a note, `/` a folder, `/:` a project, `~` a channel, `≈` a thread, `@` an agent and `_` the Journal.
 
 Type `[[` in a note to link to another, like [[Welcome to Nocha]], and `#` to tag it, like #nocha.
 

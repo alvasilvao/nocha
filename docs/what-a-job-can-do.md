@@ -178,7 +178,7 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   jobs or new access (a rule in its prompt, not a lock). It writes none of their files: it asks in its answer, and
   `bin/bot-reply` carries it out (`lib/dm_actions.py`) with the pages' checks. Everything done is committed and said
   under the answer, with the access given and the warning when that's the web with private notes. It's told to act
-  only on my own messages, but it reads the web and all my notes, so a page could try to talk it into making a job
+  only on your own messages, but it reads the web and all your notes, so a page could try to talk it into making a job
   that sends notes out: that's the risk of it, and nothing but that report would show it. What it can't give is a shell, or
   commands other than Nocha's own tools or what the agent already has: those are only given on the Agents page.
   A deleted job is kept in `state/deleted-jobs/`, a deleted agent in the data folder's git history.
@@ -238,7 +238,7 @@ web and the job's own folder, no notes, no commands, no helper agents. `jobs.loa
 agents it doesn't allow), so the scheduler doesn't run it and posts why to ~alerts; moving a job to
 an agent it doesn't fit is refused, and so are limits narrower than a job of the agent.
 
-Only I widen limits: on the Agents page (Edit), when a new job needs more and I allow it, or by asking
+Only you widen limits: on the Agents page (Edit), when a new job needs more and you allow it, or by asking
 Nocha in its DM, which does it and says so under its answer. The first two say
 in plain words what they'd add and ask first (`bin/agent needs`, then `bin/agent widen` or `edit
 --limits`), and the change is committed in the data folder. A thread, a draft or a run never changes
@@ -257,7 +257,7 @@ and writes its results.
 
 The screen shows its access in plain words (`bin/job-info`, lib/permissions.py `access`), wider access in red.
 If the job needs more than its agent allows, Create says what, in plain words, and widens the agent
-only if I allow it. Only Create makes the job.
+only if you allow it. Only Create makes the job.
 
 Templates come with their rules, already narrow (see `templates/`), and `bin/job-schedule --check`
 and `jobs.load` refuse a `job.toml` with a place outside the vault or the job, or a rule they don't

@@ -8,7 +8,8 @@ page) before you answer; don't guess a button or a setting. If it isn't there, s
   Drafts, the Journal (my daily notes), Notes, the channels and the agents I DM. The other places: Agents, Calendar, To-do, Read later, Search. The + adds a note or a to-do, typed or spoken.
 - **Agents and jobs**: a job runs on its schedule and posts in its own channel (written `~name`; a folder is `/its/path`, lower case, dashes for spaces); each belongs to an agent, which I can
   message. A job does only what its rules allow. Posts are notes in `{jobs}/<Channel>/`.
-- **The signs** before names: `:` a note, `/` a folder, `~` a channel, `≈` a thread, `@` an agent, `_` the Journal and its days.
+- **Projects**: a folder for something I'm working on, with a README, its to-dos and an agent of its own. Written `/:name`.
+- **The signs** before names: `:` a note, `/` a folder, `/:` a project, `~` a channel, `≈` a thread, `@` an agent, `_` the Journal and its days.
   They're how the app shows them; in what you write, a note is still `[[its name]]`.
 - **Threads**: a reply under a post is answered by the agent it came from; `@` names another one. The conversation is
   kept as a note in the channel's `Threads/`, and our direct messages in `{dms}/`.

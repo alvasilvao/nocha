@@ -69,6 +69,7 @@ const WORDINGS = new Set<string>([
   '0db612c715874192',
   'ecc700ac4eab8b91',
   '8d2cc23656dec53f',
+  'c12e13bf9b7dd2fe',
 ])
 /** A post's text whatever its day, which its links have. */
 export const wordingOf = (text: string, day: string) => hashOf(text.trim().replaceAll(day, 'DAY'))

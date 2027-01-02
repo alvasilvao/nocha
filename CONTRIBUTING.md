@@ -13,7 +13,8 @@ cd web && npm ci && npm run dev
 ```
 
 Then open http://localhost:3000. The first line gives it an empty data folder and empty notes. **Don't skip
-it if you use Nocha on this computer**: without it, the dev server opens your real `~/nocha` and notes.
+it if you use Nocha on this computer**: without it, the dev server uses `~/nocha` and `~/notes`, which may be
+your real ones.
 
 This runs the pages, not the scheduled jobs. To try the whole thing in Docker, `bin/nocha setup` in your clone
 builds it from your code ([Install](docs/install.md) has the rest); `bin/nocha update` then puts your changes

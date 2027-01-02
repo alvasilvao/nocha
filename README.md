@@ -15,7 +15,8 @@ its own channel. You answer in their threads, and the job's agent answers back.
 ![A morning in Nocha: a channel per job on the left, today's brief open](docs/images/inbox.png)
 
 - **Local first.** Your notes stay where they are, as plain markdown. Nocha's own data is in the same folder, in
-  `.nocha/`, and its backups stay on this computer. No accounts, no analytics, no hosted service.
+  `.nocha/`, and its backups stay on this computer. No account with us, no analytics, and nothing of
+  yours on our servers.
 - **Confined jobs.** Each job says what it may read and write, and the operating system holds it to
   that ([what a job can do](docs/what-a-job-can-do.md)).
 - **Your own AI.** Sign in with ChatGPT, GitHub Copilot, Kimi, an API key and [more](docs/writing-a-job.md#the-ai-a-job-runs-on), or use a model on your
@@ -31,6 +32,7 @@ No jobs run until you add one: each run counts towards your subscription's usage
 |---|---|
 | `:` **Note** | A plain Markdown file, written by you or by an agent. |
 | `/` **Folder** | Where notes are kept: an ordinary folder on your computer. |
+| `/:` **Project** | A folder for something you're working on, with an overview, its to-dos and an agent of its own. |
 | `~` **Channel** | A folder in order of time, for following one thing, like your job search. A note in a channel is also called a post. |
 | `≈` **Thread** | A conversation about one note in a channel. Reply to it, and the agent that wrote it answers you there. |
 | `@` **Agent** | An AI with a job, such as tidying your notes or teaching you something. It works on a schedule and writes its notes in a channel. |

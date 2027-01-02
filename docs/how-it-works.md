@@ -127,7 +127,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - A new install gets one channel, **Getting started** (`web/src/server/getting-started.md`, a post per heading), at its
   first start if the install asked for the notes folder (`bin/nocha setup` leaves `state/new-install`), else when it's settled how its notes are kept, never before. With it, Finish setting up asks for a first line in today's note (the Journal has one to add with a button) and, under **When you want** (there once Superpower your notes is done), to try a channel, All notes,
   the shortcuts (on a computer) and a section, among the optional ones; each step ends with the way to the next, in the list's order: each part ticks where it's done (`web/src/server/look-around.server.ts`), and each step under When you want can be skipped, the optional ones too.
-- Each kind of thing has a sign, in lists, titles and links: `:` a note (`::` All notes), `/` a folder, `~` a channel, `≈` a thread, `@` an agent,
+- Each kind of thing has a sign, in lists, titles and links: `:` a note (`::` All notes), `/` a folder, `/:` a project, `~` a channel, `≈` a thread, `@` an agent,
   `_` the Journal and its days (`web/src/components/NoteMark.tsx`, `AllNotesMark.tsx`, `FolderMark.tsx`, `ChannelIcon.tsx`, `ThreadMark.tsx`, `JournalMark.tsx`;
   `NoteSign.tsx` picks a note's). A page that lists one kind has its sign. What's done to a thing (New note, Reply in thread) has an icon instead.
   The logo is three of them, `: ~ @`: on a tile only where it's an icon (`web/scripts/make-icons.mjs`), with none beside the name (`logo-name` in `web/src/styles.css`).
@@ -145,13 +145,13 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
 - Updating: `bin/nocha update` (the release's image, or in a clone one built from it; tries it on a copy of the data,
   waits for a run that's going, switches); Settings → About says which version is live.
   `bin/nocha rollback` goes back one version.
-- Agents (🤖 in the rail and the tab bar, `/agents`): the agents, a row each with DM, and Ask
+- Agents (`@` in the rail and the tab bar, `/agents`): the agents, a row each with DM, and Ask
   Nocha (a new thread with it beside them, `/agents/new`, then `/agents/<id>`: it makes agents and jobs); clicked (or Show all jobs), an agent's jobs, each with its next and last run, its last result, log and
   prompt, Pause, Change times, move to another agent and Run now (`web/src/server/agents.server.ts`, through `bin/agent` and
   `bin/nocha-runs`). The housekeeping is in Settings → Housekeeping. `/schedule` redirects here.
 - **Agents** (`agents/<id>/` in the data folder: `agent.toml` with `label`, `icon` and `about`, and
   optionally `soul.md`, who it is, and `limits.toml`, the most its jobs may do): every job belongs to one (`agent = "<id>"` in its `job.toml`; none:
-  `assistant`, the default agent, which needs no folder, and has a soul of its own in `lib/agents.py` until you write one).
+  `nocha`, the default agent, which needs no folder, and has a soul of its own in `lib/agents.py` until you write one).
   Superpower your notes makes two more, Journal and Tutor (`web/src/server/starter.server.ts`). A job's posts and answers are shown as its
   agent (the post's `channelInfo.bot`, and the channel remembers it); the agent's soul goes into
   every run of its jobs, before the job's own. A thread never changes these files: they're outside the job's
@@ -224,6 +224,13 @@ its log: the data folder's `state/replies/<unit>.log`.
 Code: `web/src/server/threads.server.ts` (and `thread-notes`, `answers`), `web/src/functions/threads.ts`, `web/src/components/Thread.tsx` (and `threads/`),
 `web/src/routes/api/thread-status.ts`, `bin/bot-reply`, `lib/runner.py` (shared with `bin/job-session`).
 
+
+### Projects
+A project is a folder with an overview note (its README), an agent of its own and, if it's on, a memory note the agent keeps.
+It has a page with its conversations, jobs and to-dos, and a section in the side panel. Written `/:name` in a note or a message.
+**New project** asks Nocha, which proposes one to accept; **Set up by hand** is a form. Table `projects`. How to use them: [Help](../lib/help.md).
+Code: `web/src/server/projects.server.ts` (and `project-home`, `project-place`, `project-proposal`), `web/src/routes/projects.tsx`,
+`web/src/components/ProjectHome.tsx`.
 
 ### Activity
 `/activity/<day>`, from the menu under your emoji: a year of squares and one day's facts (`web/src/server/activity.server.ts`).

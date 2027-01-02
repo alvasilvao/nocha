@@ -277,8 +277,9 @@ clone can be deleted afterwards.
   A path that isn't absolute is in Nocha's code, in the image. `reply = ""` makes Nocha a plain inbox: posts
   still take your own replies, but nothing answers them, and DM agents and Agents aren't there.
 
-  Without `daily`, the daily notes go in the folder set in Obsidian's Daily notes plugin, else in a
-  `Daily/` that already holds them, else in `Journal/`. Their files are named `YYYY-MM-DD`.
+  Without `daily`, the daily notes' folder, name format and template are the ones set in Obsidian (Periodic Notes or
+  Daily notes), else what the notes you have show, else `Journal/` and `YYYY-MM-DD`. `daily_format` sets the format
+  (`YYYY/MM/YYYY-MM-DD`, say). Settings → Notes shows them and can change them.
 
   Set `[folders]` before those folders hold notes (or move a folder when you change its name), and
   `bin/nocha restart` after a change. If `[conversations]` names one of these
@@ -541,6 +542,8 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
   the articles you save to Read later.
 - **Web searches**: with a model that has no web search of its own, what a run searches for goes to
   [Exa](https://exa.ai) ([which models](writing-a-job.md#the-ai-a-job-runs-on)).
+- **The weather**, if you name a city for the Morning job: the city's name, then its place, go to
+  [Open-Meteo](https://open-meteo.com).
 - **Calendars**, if you add one: Nocha fetches its iCal address (from Google, say).
 - **Voice**, only once it's set up: your recordings, to the provider you chose in Settings → Voice, to be written out.
 - **Push notifications**: through your phone's push service (Apple's, Google's or Mozilla's),
@@ -551,7 +554,7 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
 - **Tailscale**, if you use it: its coordination server knows your devices; the traffic between them
   is encrypted end to end.
 
-Nothing else: no analytics, no accounts, no hosted service.
+Nothing else: no analytics, no account with us, and nothing of yours on our servers.
 
 ### OpenRouter with zero data retention
 

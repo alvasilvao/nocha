@@ -128,7 +128,7 @@ const SECTIONS: Section[] = [
         <li>
           Make a channel for things that <b>arrive over time</b> and that you want to catch up on or answer: a job’s
           results, meeting notes, a journal, clippings. What you keep coming back to and rewriting (a person, a project
-          plan, a list) works better as a plain note, linked with <C>[[…]]</C>. A job keeps its own such notes in
+          plan, a list) works better as a plain note, linked with <C>[[…]]</C>. A job keeps its own such notes in{' '}
           <C>Notes/</C> inside its channel’s folder.
         </li>
         <li>
@@ -189,12 +189,12 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'threads',
-    title: 'Threads and talking to bots',
+    title: 'Threads and talking to agents',
     icon: '💬',
     body: (
       <ul>
         <li>
-          Any post takes replies. On a post from a job's run, the bot answers your reply: it picks up the same
+          Any post takes replies. On a post from a job's run, its agent answers your reply: it picks up the same
           conversation the post came from. On any other, like a day of the Journal, Nocha answers. Type @ to ask another
           agent. You can stop or retry an answer.
           Your message shows how it's going: ⏳ waiting, 👀 working on it, ✅ done (nothing to add), ✋ it needs your
@@ -407,7 +407,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Your own calendar</b> (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in{' '}
-          <Link to="/settings/{-$section}" params={{ section: 'calendar' }}>Settings → Calendar</Link>. Jobs don't see it.
+          <Link to="/settings/{-$section}" params={{ section: 'calendar' }}>Settings → Calendar</Link>. A job sees today's titles and times only if it's allowed your calendar, as Morning is.
         </li>
         <li>
           Calendar keys:{' '}
@@ -622,7 +622,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your name, the AI’s sign-in, your first jobs and a first note (the install asked for your space), and, once those jobs are made, <b>When you want</b>:
-          things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: <b>✕</b> skips one of those,
+          things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: <b>✕</b> skips one of those,{' '}
           <b>Skip all</b> the lot (what you add is also here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.
         </li>
         <li>
@@ -679,7 +679,7 @@ function HelpPage() {
       <PaneHeader title="Help" icon={<CircleHelp />} />
       <div className="mx-auto max-w-3xl px-4 pt-4 pb-[30vh] md:px-8">
         <p className="text-muted-foreground">
-          Nocha is an inbox for your jobs and notes. This page explains each part of it.
+          Nocha is an open source notes app with AI agents, on your own computer. This page explains each part of it.
         </p>
         <nav aria-label="On this page" className="mt-4 flex flex-wrap gap-1.5">
           {SECTIONS.map((s) => (

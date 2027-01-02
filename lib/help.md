@@ -1,6 +1,6 @@
 # Help
 
-Nocha is an inbox for your jobs and notes. This page explains each part of it.
+Nocha is an open source notes app with AI agents, on your own computer. This page explains each part of it.
 
 ## Getting around
 
@@ -25,7 +25,7 @@ Nocha is an inbox for your jobs and notes. This page explains each part of it.
 ## Channels and posts
 
 - Every job posts in its own channel, and the **Journal** holds your daily notes, in the folder and with the names your Obsidian gives them (or as you choose in Settings → Notes). A channel is a folder in your notes and each post is a note in it. Any folder can become a channel from its menu (“Show as channel”).
-- Make a channel for things that **arrive over time** and that you want to catch up on or answer: a job’s results, meeting notes, a journal, clippings. What you keep coming back to and rewriting (a person, a project plan, a list) works better as a plain note, linked with `[[…]]`. A job keeps its own such notes in`Notes/` inside its channel’s folder.
+- Make a channel for things that **arrive over time** and that you want to catch up on or answer: a job’s results, meeting notes, a journal, clippings. What you keep coming back to and rewriting (a person, a project plan, a list) works better as a plain note, linked with `[[…]]`. A job keeps its own such notes in `Notes/` inside its channel’s folder.
 - Unread channels are bold, with a count when there's more than one new post. A line marks where the new posts start. Opening a channel marks it read. Long-press a channel (right-click on a computer) for **Mark read / Mark unread**, **Star**, **Move to top**, mute 🔕 (counted apart, left out of Catch up and the app badge) and its 🔔 push notifications. Its agents and jobs are there too: each opens on the Agents page. The panel’s other rows and headings have a menu the same way, and so do the places down the left on a computer and the rows of every list: Catch up, Reminders, Drafts, Trash.
 - **Catch up** shows what’s new a channel at a time, as cards: **Mark read** or **Keep unread**, or swipe the card right or left. **Undo** goes back a card and makes it unread again. After the last one, or with nothing new, comes the list (**See all posts** gets there sooner): the posts of every channel that isn’t muted, by day, for 30 days, new ones bold with a dot. Open one there to read it and its thread beside the list, which marks just that one read; or use the button on its row. On a card with one new post, the reply box is right there; with several, **Reply** under each opens it; the answer comes in Threads & DMs. A tap on the post opens its thread, and leaves the channel unread.
 - On a phone, drag down from the reply box, or tap a post, to put the keyboard away. What you typed stays there.
@@ -41,9 +41,9 @@ Nocha is an inbox for your jobs and notes. This page explains each part of it.
 - **Remind me** snoozes a post: in 1 or 3 hours, this evening, tomorrow morning, next week, or a time you pick. When it's due you get a push, and the post counts as unread until you see it.
 - Select some text in a post or a note and a **Quote** button appears, to quote it in another note. The quote ends with a link to where it came from, and a click anywhere on the quote goes there: on a computer it opens beside the page, at that line.
 
-## Threads and talking to bots
+## Threads and talking to agents
 
-- Any post takes replies. On a post from a job's run, the bot answers your reply: it picks up the same conversation the post came from. On any other, like a day of the Journal, Nocha answers. Type @ to ask another agent. You can stop or retry an answer. Your message shows how it's going: ⏳ waiting, 👀 working on it, ✅ done (nothing to add), ✋ it needs your answer, ⚠️ it failed (tap to try again).
+- Any post takes replies. On a post from a job's run, its agent answers your reply: it picks up the same conversation the post came from. On any other, like a day of the Journal, Nocha answers. Type @ to ask another agent. You can stop or retry an answer. Your message shows how it's going: ⏳ waiting, 👀 working on it, ✅ done (nothing to add), ✋ it needs your answer, ⚠️ it failed (tap to try again).
 - **Threads & DMs** lists your conversations by day, new answers bold with a dot (the agent has one too); the tabs on top show only one kind, and **Drafts** lists replies you started and didn't send. Opening a thread marks it read. Long-press it in the list (right-click on a computer) for **Mark read / Mark unread**, or a reply in it for **Mark unread from here**. The **⋯** on top of an open thread has the same as its row in the list, and **Copy link**, the thread's own address. A draft follows you between devices.
 - Under **DM agents** on Home, each agent answers anything you ask in the box at the bottom (who it is and its jobs are at the top, or tap its name): **Nocha** (your default agent) and every one you make. It can read your notes, writes only where its limits on the Agents page allow, and knows its jobs and their latest posts; its answer comes in the thread. Ask it to change one of its jobs (what it does, its instructions, when it runs) and it does, as a thread under the job's post would. Its own name, icon and instructions are on the Agents page.
 - ⌘/Ctrl Enter sends. On a phone, return starts a new line and ➤ sends.
@@ -108,7 +108,7 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - To repeat one, pick **Repeat** in its editor or write `🔁 every week` (or `every 3 days`, `every month`, `every Monday`). Ticking it adds the next one above, counted from its 📅 day; end the rule with `when done` to count from the day you tick it.
 - Type a to-do on To-do and press Enter; the row under the box gives it a day, a time or a repeat, and one that starts with a time (`14:00 call the dentist`) has it already. ✕ or `Esc` drops it, and **Undo** takes back one just added. Or use `/todo` in a reply, say “task …” to the mic, or long-press a post and pick **Add to To-do**. Changes made offline go through when Nocha is back.
 - Long-press a to-do (right-click on a computer) to move it to today, tomorrow or next week, set its status, edit it, open its note or delete it. On the calendar's hours a held finger drags it; right-click there for its menu.
-- **Your own calendar** (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in [Settings → Calendar](/settings/calendar). Jobs don't see it.
+- **Your own calendar** (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in [Settings → Calendar](/settings/calendar). A job sees today's titles and times only if it's allowed your calendar, as Morning is.
 - Calendar keys: D day, X 4 days, W week, M month, A agenda, T today, C new, G go to a date, J / K next and previous.
 
 ## Read later
@@ -125,7 +125,7 @@ Search finds posts in every channel and your notes. A word also finds longer wor
 
 - `in:~journal`: in a channel, or a notes folder
 
-- `from:me`: by me, or by a bot (its id or name)
+- `from:me`: by me, or by an agent (its id or name)
 
 - `after:2026-12-01`: after a day (also today, yesterday)
 
@@ -233,7 +233,7 @@ On a computer. ⌃⌘ (Mac) or Ctrl Alt (Windows, Linux) with a letter goes stra
 ## Settings
 
 - [Settings](/settings) holds your name and avatar, the look (style, palette, light or dark), the tab bar's order, notifications and quiet hours, voice, and **AI**: whose subscription or API key Nocha uses, or a model on your own computer, and signing in from the page (a link to open, then a code or key).
-- **Finish setting up**, on top of the home list, has what a new install still needs: your name, the AI’s sign-in, your first jobs and a first note (the install asked for your space), and, once those jobs are made, **When you want**: things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: **✕** skips one of those,**Skip all** the lot (what you add is also here in [Settings](/settings)). Until then, a tap on its heading folds it or opens it, on this device.
+- **Finish setting up**, on top of the home list, has what a new install still needs: your name, the AI’s sign-in, your first jobs and a first note (the install asked for your space), and, once those jobs are made, **When you want**: things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: **✕** skips one of those, **Skip all** the lot (what you add is also here in [Settings](/settings)). Until then, a tap on its heading folds it or opens it, on this device.
 - [Instructions](/settings/instructions) is what Nocha follows when it answers about your notes: where things go, and what it may change. Change it and yours is used instead of the default; **Reset to default** goes back. Jobs have their own.
 - **About** says whether there’s a new version of Nocha, with a button (or the command) that installs it. When there is one, the home list has **Update available** on top, and ~nocha-updates a post.
 - **Your space** is the folder with your notes. Nocha’s own data is in it too, in the hidden `.nocha` folder: conversations, agents, jobs, settings and run logs. To back Nocha up or move it, stop it and copy the whole folder, hidden files included, and keep the copy private. [Settings → Notes](/settings/notes) shows which folder it is and changes it.
