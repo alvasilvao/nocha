@@ -19,6 +19,7 @@ import site
 import subprocess
 import sys
 import tempfile
+import unittest
 
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="nocha-tests-")).resolve()
 atexit.register(shutil.rmtree, TMP, True)
@@ -54,6 +55,26 @@ def git(*args, cwd=NOCHA):
 git("init", "-q")
 git("config", "user.name", "Tests")
 git("config", "user.email", "tests@localhost")
+
+
+def _restoring_limits(run):
+    """Each test leaves the default agent's limits as it found them (fit_agent widens them, some narrow them): every job
+    without an agent of its own, and its threads, go by them, also in the next test file."""
+    def wrapped(self, result=None):
+        f = NOCHA / "agents" / "nocha" / "limits.toml"
+        before = f.read_bytes() if f.is_file() else None
+        try:
+            return run(self, result)
+        finally:
+            if before is None:
+                f.unlink(missing_ok=True)
+            else:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(before)
+    return wrapped
+
+
+unittest.TestCase.run = _restoring_limits(unittest.TestCase.run)
 
 
 def script(name):
