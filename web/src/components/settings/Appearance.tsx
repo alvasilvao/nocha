@@ -171,9 +171,10 @@ function TabOrder({ settings, change }: SettingsProps) {
   }
   return (
     <Group
+      id="tab-bar"
       title="Tab bar"
       about="Turn off what you don’t use, and drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it."
-      note="Tap the tab you’re on to go back to the top. At the top already: Calendar goes to today, Search opens the keyboard. Journal goes to today at once."
+      note="Tap the tab you’re on to go back to the top. At the top already, Calendar goes to today. Journal goes to today at once, and Search opens the keyboard."
       bare
     >
       <ReorderList items={items} key={refused} onMove={(ids) => void move(ids)} look="card" />

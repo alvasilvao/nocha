@@ -96,9 +96,10 @@ const SECTIONS: Section[] = [
           <b>Move sections</b>, in the <b>⋯</b> or on holding the name of Starred or Channels.
         </li>
         <li>
-          The tabs (Home, Journal, Projects, Agents, Calendar, To-do, Read later, Search) can be put in any order, and all but Home taken out, in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.
+          The tabs (Home, Journal, Projects, Agents, Calendar, To-do, Read later, Search) can be put in any order, and all but Home taken out, in <Link to="/settings/{-$section}" params={{ section: 'appearance' }} hash="tab-bar">Settings → Appearance</Link>:
+          long-press one (right-click on a computer) and pick <b>Reorder tabs</b>.
           On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back. The Nocha sign left of the back arrow goes straight to Home.
-          Tapping the tab you're already on scrolls back to the top (Journal: to today).
+          Tapping the tab you're already on scrolls back to the top (Journal: to today; Search: to its box, with the keyboard open).
         </li>
         <li>
           Two menus: <b>Nocha's logo</b> is how this Nocha runs (phone and devices, AI, voice, housekeeping, Help), and{' '}

@@ -59,9 +59,9 @@ export const defaultStyle: Parts = {
   railAdd: "mt-1 size-10 rounded-lg border bg-background [&_svg:not([class*='size-'])]:size-5",
   tabBar: 'absolute inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t pb-[env(safe-area-inset-bottom)] md:hidden',
   tabItem:
-    'group flex h-(--tab-bar) flex-col items-center justify-center gap-1 text-[11px] font-bold text-muted-foreground aria-[current=page]:text-foreground',
+    'group flex h-(--tab-bar) flex-col items-center justify-center gap-1 text-[11px] font-bold text-muted-foreground select-none [-webkit-touch-callout:none] data-[menu]:text-foreground data-[pressed]:text-foreground aria-[current=page]:text-foreground',
   tabItemIcon:
-    'relative grid h-8 w-12 max-w-full place-items-center rounded-lg transition-colors group-aria-[current=page]:bg-sidebar-accent group-aria-[current=page]:text-sidebar-accent-foreground [&_svg]:size-5',
+    'relative grid h-8 w-12 max-w-full place-items-center rounded-lg transition-colors group-data-[menu]:bg-accent group-data-[pressed]:bg-accent group-aria-[current=page]:bg-sidebar-accent group-aria-[current=page]:text-sidebar-accent-foreground [&_svg]:size-5',
   count: 'absolute grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold tabular-nums',
   countUnread: 'bg-unread text-unread-foreground',
   countQuiet: 'bg-muted-foreground/25 text-foreground',

@@ -5,9 +5,9 @@
 // Help; what's yours is in your emoji's (ProfileMenu: the rail's foot, the phone's band). Settings shows its own sections
 // in the side panel on a computer.
 import { ConnectionStatus } from '#/components/ConnectionStatus'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
-import { CheckCheck, Search } from 'lucide-react'
+import { ArrowUpDown, CheckCheck, Search } from 'lucide-react'
 import { HomeMark } from '#/components/HomeMark'
 import { AgentsMark } from '#/components/place-marks'
 import { JournalMark } from '#/components/JournalMark'
@@ -74,27 +74,34 @@ function placeAt(pathname: string, order: readonly TabPath[]): TabPath | undefin
 /** The places in the order Settings → Appearance put them. */
 const placesIn = (order: readonly TabPath[]) => order.map((p) => PLACES[p])
 
+/** A click that opens the link here, not in a new tab or window. */
+const plainClick = (e: React.MouseEvent) => !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0
+
 /**
  * The place already on screen, tapped again (as iOS does): scroll back to the top, without
  * reloading it or losing what's in its address (the search, the calendar's view). At the top
- * already: the place's own next step, sent as TAB_AGAIN (Calendar: today; Search: the box).
- * The Journal goes to today at once: its top is its oldest days.
+ * already: the place's own next step, sent as TAB_AGAIN (Calendar: today).
+ * The Journal goes to today at once: its top is its oldest days. Search goes to its box at once, ready to type.
  */
 function tapAgain(e: React.MouseEvent, place: Place, pathname: string) {
-  if (tabPath(pathname) !== place.to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+  if (tabPath(pathname) !== place.to || !plainClick(e)) return
   e.preventDefault()
   // The side panel and the pane each scroll on their own.
   const scrollers = [document.getElementById('pane'), document.querySelector('[data-home-panel]')]
+  if (place.to === '/search') {
+    scrollers[0]?.scrollTo({ top: 0 })
+    const box = document.querySelector<HTMLInputElement>('#pane [data-search-box]')
+    // Focused by a swipe here, iOS shows no keyboard, and focusing it again does nothing: so afresh.
+    box?.blur()
+    box?.focus()
+    box?.select()
+    return
+  }
   const up = place.to === '/channels/journal' ? [] : scrollers.filter((el): el is Element => !!el && el.scrollTop > 0)
   if (up.length) {
     const behavior = prefersReducedMotion() ? 'auto' : 'smooth'
     for (const el of up) el.scrollTo({ top: 0, behavior })
     return
-  }
-  if (place.to === '/search') {
-    const box = document.querySelector<HTMLInputElement>('#pane [data-search-box]')
-    box?.focus()
-    box?.select()
   }
   window.dispatchEvent(new CustomEvent<TabPath>(TAB_AGAIN, { detail: place.to }))
 }
@@ -113,7 +120,8 @@ function Dot({ n, unread, className }: { n: number; unread: boolean; className?:
 const label = (p: Place, n: number) => (n ? `${p.name}, ${n}` : p.name)
 
 /**
- * The places, as links with their counts: the rail's (`rail`: with a tooltip, and a menu on a right-click) or the tab bar's.
+ * The places, as links with their counts: the rail's (`rail`: with a tooltip) or the tab bar's. Each has a menu, on a
+ * right-click or a long-press.
  * Read later is its tag, #later, as it's typed in the Journal: a # alone would be the tags.
  */
 function PlaceLinks({
@@ -134,11 +142,18 @@ function PlaceLinks({
   rail?: boolean
 }) {
   const lit = placeAt(pathname, order)
-  return placesIn(order).map((p) => {
+  const navigate = useNavigate()
+  const reorder = {
+    label: 'Reorder tabs',
+    icon: <ArrowUpDown />,
+    onSelect: () => void navigate({ to: '/settings/{-$section}', params: { section: 'appearance' }, hash: 'tab-bar' }),
+  }
+  // iOS only raises the keyboard for a focus made in the tap itself: this takes it until Search's box is up.
+  const keyboard = useRef<HTMLInputElement>(null)
+  const places = placesIn(order).map((p) => {
     const n = p.count(counts)
-    const link = (ref?: React.RefObject<HTMLAnchorElement | null>, menuOpen = false) => (
+    const link = (ref: React.RefObject<HTMLAnchorElement | null>, menuOpen: boolean) => (
       <Link
-        key={p.to}
         ref={ref}
         data-menu={menuOpen ? '' : undefined}
         {...tabLink(p.to)}
@@ -146,7 +161,10 @@ function PlaceLinks({
         title={rail ? label(p, n) : undefined}
         aria-label={label(p, n)}
         aria-current={p.to === lit ? 'page' : undefined}
-        onClick={(e) => tapAgain(e, p, pathname)}
+        onClick={(e) => {
+          tapAgain(e, p, pathname)
+          if (p.to === '/search' && !e.defaultPrevented && plainClick(e)) keyboard.current?.focus({ preventScroll: true })
+        }}
         className={item}
       >
         {typeof p.icon === 'function' ? p.icon(icon) : (
@@ -161,13 +179,18 @@ function PlaceLinks({
         )}
       </Link>
     )
-    if (!rail) return link()
     return (
-      <PageMenu key={p.to} title={p.name} actions={p.to === '/' && n > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('home') }] : []}>
+      <PageMenu key={p.to} title={p.name} actions={[...(p.to === '/' && n > 0 ? [{ label: 'Mark all read', icon: <CheckCheck />, onSelect: () => void markAll('home') }] : []), reorder]}>
         {link}
       </PageMenu>
     )
   })
+  return (
+    <>
+      {places}
+      <input ref={keyboard} aria-hidden tabIndex={-1} className="pointer-events-none fixed top-0 left-0 size-px opacity-0" />
+    </>
+  )
 }
 
 /** Computer: the rail down the left (a deeper shade of the panel's colour). */

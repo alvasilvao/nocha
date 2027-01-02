@@ -21,11 +21,11 @@ export function Section({ id, title, about, className, children }: { id: string;
   )
 }
 
-/** `list`: its children are <li>. `bare`: no card, for what brings its own. `note`: small print under the card. */
-export function Group({ title, about, note, list, bare, children }: { title?: string; about?: ReactNode; note?: ReactNode; list?: boolean; bare?: boolean; children: ReactNode }) {
+/** `list`: its children are <li>. `bare`: no card, for what brings its own. `note`: small print under the card. `id`: for a link straight to it. */
+export function Group({ id, title, about, note, list, bare, children }: { id?: string; title?: string; about?: ReactNode; note?: ReactNode; list?: boolean; bare?: boolean; children: ReactNode }) {
   const Card = list ? 'ul' : 'div'
   return (
-    <div className="space-y-2">
+    <div id={id} className="scroll-mt-20 space-y-2">
       {title && (
         <div>
           <h4 className="text-sm font-medium">{title}</h4>

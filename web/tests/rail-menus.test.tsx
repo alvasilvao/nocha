@@ -45,6 +45,22 @@ it('Home marks read all that it counts', async () => {
   await waitFor(() => expect(enqueue).toHaveBeenLastCalledWith({ kind: 'all-read', notes: false, home: true, undoKey: expect.any(String) }))
 })
 
+it.each([Rail, TabBar])('every place in %s has Reorder tabs, to where they are sorted', async (Navigation) => {
+  render(<Navigation pathname="/" counts={{ unread: 0, todo: 0, later: 0 }} order={['/', '/calendar', '/search']} />)
+  for (const name of ['Home', 'Calendar', 'Search']) expect(itemsOf(screen.getByRole('link', { name }))).toContain('Reorder tabs')
+  fireEvent.contextMenu(screen.getByRole('link', { name: 'Calendar' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Reorder tabs' }))
+  await waitFor(() => expect(router.navigate).toHaveBeenLastCalledWith({ to: '/settings/{-$section}', params: { section: 'appearance' }, hash: 'tab-bar' }))
+})
+
+it('a tap on Search focuses a text box at once, so iOS raises the keyboard', () => {
+  render(<TabBar pathname="/" counts={{ unread: 0, todo: 0, later: 0 }} order={['/', '/search']} />)
+  fireEvent.click(screen.getByRole('link', { name: 'Home' }))
+  expect(document.activeElement?.tagName).not.toBe('INPUT')
+  fireEvent.click(screen.getByRole('link', { name: 'Search' }))
+  expect(document.activeElement?.tagName).toBe('INPUT')
+})
+
 it.each([Rail, TabBar])('shows the day and short month in %s and refreshes both on wake', (Navigation) => {
   vi.useFakeTimers()
   try {
