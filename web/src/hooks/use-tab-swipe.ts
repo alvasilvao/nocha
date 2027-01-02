@@ -11,7 +11,7 @@ const COMMIT = 0.3 // of the screen's width, or a quick flick
 const FLICK_PX_PER_MS = 0.4
 
 /**
- * Phone: on a tab page (Home, Calendar, To-do, Read later, Search), drag sideways to move to the tab
+ * Phone: on a tab page (Home, Journal, Projects, Calendar, To-do, Read later, Search), drag sideways to move to the tab
  * beside it, in the tab bar's order (Settings → Appearance). The page follows the finger, and the tab beside it comes in
  * with it, as the edge swipe back shows the list under a page: a copy of that tab as it was last
  * left (taken as it was left; inert), which the real page replaces as it opens. Let go past a third
@@ -34,11 +34,12 @@ export function useTabSwipe(home: RefObject<HTMLElement | null>, page: RefObject
     // Home shows the side panel; Calendar, To-do, Read later and Search the pane.
     const moving = (i: number) => (tabPaths()[i] === '/' ? home.current : page.current)
 
-    // Copies of the tabs as last left, and the one shown beside the page while dragging.
+    // Copies of the tabs as last left, and the one shown beside the page while dragging. None of the Journal:
+    // it opens at today, not at its top as a copy would show it, so it slides in after the finger lets go.
     const offLeave = router.subscribe('onBeforeNavigate', (e) => {
       const i = e.fromLocation ? tabIndex(e.fromLocation.pathname) : -1
       const el = i >= 0 ? moving(i) : null
-      if (el) copies.set(tabPaths()[i], copyOf(el))
+      if (el && tabPaths()[i] !== '/channels/journal') copies.set(tabPaths()[i], copyOf(el))
     })
     let beside: { tab: number; box: HTMLElement } | null = null
     const hideBeside = () => {

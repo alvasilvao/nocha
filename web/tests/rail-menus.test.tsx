@@ -15,11 +15,11 @@ vi.doMock('@tanstack/react-router', () => ({
   getRouteApi: () => ({ useLoaderData: loaded }),
   Link: ({ to, params: _p, search: _s, activeProps: _a, preload: _l, ...rest }: { to: string; [k: string]: unknown }) => <a href={to} {...rest} />,
 }))
-vi.doMock('#/lib/page-transition', () => ({ isTabPage: () => true, useShownPathname: () => '/', tabLink: (to: string) => ({ to }) }))
+vi.doMock('#/lib/page-transition', () => ({ isTabPage: () => true, tabPath: (p: string) => p, useShownPathname: () => '/', tabLink: (to: string) => ({ to }) }))
 vi.doMock('#/components/capture/use-capture-queue', () => ({ useCaptureQueue: () => ({ pending: 0, sending: false, setSending: () => {}, keep: () => {} }) }))
 const { Rail, TabBar } = await import('#/components/NavRail')
 
-const rail = () => render(<Rail pathname="/" counts={{ unread: 3, todo: 1, later: 0 }} order={['/', '/agents', '/calendar', '/todo', '/later', '/search']} />)
+const rail = () => render(<Rail pathname="/" counts={{ unread: 3, todo: 1, later: 0 }} order={['/', '/channels/journal', '/projects', '/agents', '/calendar', '/todo', '/later', '/search']} />)
 const itemsOf = (el: Element) => {
   const ours = !fireEvent.contextMenu(el, { clientX: 5, clientY: 5 })
   const names = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent)
@@ -33,7 +33,7 @@ beforeEach(() => void Object.assign(root, { settings: { name: 'Me', emoji: '🙂
 it('every one of them opens a menu with something in it', () => {
   const { container } = rail()
   const all = [...container.querySelectorAll('nav a, nav button')]
-  expect(all).toHaveLength(8) // six places, the +, you
+  expect(all).toHaveLength(10) // eight places, the +, you
   expect(all.filter((el) => itemsOf(el).length === 0).map((el) => el.getAttribute('aria-label'))).toEqual([])
   expect(itemsOf(screen.getByRole('button', { name: /^Write/ }))).toEqual(['Write', 'Speak'])
 })
@@ -58,4 +58,16 @@ it.each([Rail, TabBar])('shows the day and short month in %s and refreshes both 
   } finally {
     vi.useRealTimers()
   }
+})
+
+it.each([
+  ['/channels/journal', 'Journal'],
+  ['/channels/journal/12', 'Journal'],
+  ['/projects/cinema', 'Projects'],
+  ['/channels/italian', 'Home'],
+  ['/todo', 'Home'], // taken out of the bar
+  ['/help', undefined],
+])('at %s, %s is lit', (pathname, name) => {
+  const { container } = render(<Rail pathname={pathname} counts={{ unread: 0, todo: 0, later: 0 }} order={['/', '/channels/journal', '/projects', '/search']} />)
+  expect([...container.querySelectorAll('[aria-current=page]')].map((a) => a.getAttribute('aria-label'))).toEqual(name ? [name] : [])
 })

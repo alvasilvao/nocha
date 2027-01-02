@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, PALETTES, STYLES, checkUpdate, cleanSettings, tabsOf } from '#/lib/settings'
+import { DEFAULT_SETTINGS, PALETTES, STYLES, checkUpdate, cleanSettings, shownTabsOf, tabsOf } from '#/lib/settings'
 import { PARTS } from '#/styles'
 
 describe('style setting', () => {
@@ -36,18 +36,20 @@ describe('palette setting', () => {
 })
 
 describe('tab order setting', () => {
-  it('defaults to Home, Agents, Calendar, To-do, Read later, Search', () => {
-    expect(tabsOf(cleanSettings({})).map((t) => t.path)).toEqual(['/', '/agents', '/calendar', '/todo', '/later', '/search'])
+  it('defaults to Home, Journal, Projects, Agents, Calendar, To-do, Read later, Search', () => {
+    expect(tabsOf(cleanSettings({})).map((t) => t.path)).toEqual(['/', '/channels/journal', '/projects', '/agents', '/calendar', '/todo', '/later', '/search'])
   })
   it('keeps a reordering of every tab', () => {
-    const order = 'search,home,later,agents,calendar,todo'
+    const order = 'search,home,later,agents,projects,calendar,todo,journal'
     expect(checkUpdate({ tabOrder: order })).toEqual({ tabOrder: order })
     expect(tabsOf(cleanSettings({ tabOrder: order })).map((t) => t.id)).toEqual(order.split(','))
   })
-  it('reads an order saved before Agents with it after Home', () => {
+  it('reads an order saved before Journal, Projects and Agents with them after Home', () => {
     const old = 'search,home,later,calendar,todo'
-    expect(cleanSettings({ tabOrder: old }).tabOrder).toBe('search,home,agents,later,calendar,todo')
-    expect(tabsOf({ tabOrder: old }).map((t) => t.id)).toEqual(['search', 'home', 'agents', 'later', 'calendar', 'todo'])
+    expect(cleanSettings({ tabOrder: old }).tabOrder).toBe('search,home,journal,projects,agents,later,calendar,todo')
+    expect(tabsOf({ tabOrder: old }).map((t) => t.id)).toEqual(['search', 'home', 'journal', 'projects', 'agents', 'later', 'calendar', 'todo'])
+    // One saved with Agents keeps it where it was put.
+    expect(cleanSettings({ tabOrder: 'home,calendar,todo,later,search,agents' }).tabOrder).toBe('home,journal,projects,calendar,todo,later,search,agents')
     // A new save must have every tab.
     expect(() => checkUpdate({ tabOrder: old })).toThrow()
   })
@@ -55,6 +57,16 @@ describe('tab order setting', () => {
     for (const bad of ['home,calendar,todo,later', 'home,agents,home,calendar,todo,later', 'home,agents,calendar,todo,later,nope', 'home,agents,calendar,todo,later,search,home', 3]) {
       expect(() => checkUpdate({ tabOrder: bad })).toThrow()
       expect(cleanSettings({ tabOrder: bad }).tabOrder).toBe(DEFAULT_SETTINGS.tabOrder)
+    }
+  })
+  it('takes any tab but Home out of the bar, its place in the order kept', () => {
+    expect(checkUpdate({ tabsOff: 'journal,todo' })).toEqual({ tabsOff: 'journal,todo' })
+    expect(shownTabsOf(cleanSettings({ tabsOff: 'journal,todo' })).map((t) => t.id)).toEqual(['home', 'projects', 'agents', 'calendar', 'later', 'search'])
+    expect(tabsOf(cleanSettings({ tabsOff: 'journal' })).map((t) => t.id)[1]).toBe('journal')
+    expect(checkUpdate({ tabsOff: '' })).toEqual({ tabsOff: '' })
+    for (const bad of ['home', 'nope', 'todo,todo', 3]) {
+      expect(() => checkUpdate({ tabsOff: bad })).toThrow()
+      expect(cleanSettings({ tabsOff: bad }).tabsOff).toBe('')
     }
   })
 })

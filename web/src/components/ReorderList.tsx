@@ -18,7 +18,7 @@ import { useEffect, useState } from 'react'
 import { sidebarIcon, sidebarRow } from '#/components/sidebar-styles'
 import { cn } from '#/lib/utils'
 
-export type ReorderItem = { id: string; label: string; icon: React.ReactNode }
+export type ReorderItem = { id: string; label: string; icon: React.ReactNode; /** Before the handle: a switch. */ control?: React.ReactNode; /** Dimmed: in the list, but not shown where it's for. */ off?: boolean }
 
 /** `card`: on a page (Settings) rather than in the side panel: bordered rows in the card's colour. */
 type Look = 'panel' | 'card'
@@ -83,8 +83,9 @@ function Row({ item, look }: { item: ReorderItem; look: Look }) {
         isDragging && look === 'card' && 'z-10 rounded-md bg-accent shadow-lg',
       )}
     >
-      <span className={cn(sidebarIcon, 'grid place-items-center opacity-80 [&_svg]:size-full')}>{item.icon}</span>
-      <span className="flex-1 truncate">{item.label}</span>
+      <span className={cn(sidebarIcon, 'grid place-items-center opacity-80 [&_svg]:size-full', item.off && 'opacity-40')}>{item.icon}</span>
+      <span className={cn('flex-1 truncate', item.off && 'text-muted-foreground')}>{item.label}</span>
+      {item.control}
       {/* The handle: touch-none, so a drag from it moves the row rather than scrolling the list. */}
       <button
         ref={setActivatorNodeRef}

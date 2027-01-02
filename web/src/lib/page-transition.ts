@@ -7,6 +7,7 @@
 import { useRouterState } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { calendarLink, pagePath } from '#/lib/calendar-link'
+import { channelLink } from '#/lib/channel-link'
 import { TABS } from '#/lib/settings'
 import type { TabPath } from '#/lib/settings'
 import { isNarrow, isStandalone, prefersReducedMotion } from '#/lib/viewport'
@@ -21,12 +22,15 @@ export const tabPaths = (): readonly TabPath[] => tabOrder
 export const setTabOrder = (paths: TabPath[]) => {
   if (paths.length !== tabOrder.length || paths.some((p, i) => p !== tabOrder[i])) tabOrder = paths
 }
-export const isTabPage = (pathname: string) => TABS.some((t) => t.path === pagePath(pathname))
+/** The path as a tab's is written: no slash at its end. */
+export const tabPath = (pathname: string) => pagePath(pathname).replace(/(.)\/$/, '$1')
 /** Which tab `pathname` is, in the current order, or -1 off the tab pages. */
-export const tabIndex = (pathname: string) => (tabOrder as readonly string[]).indexOf(pagePath(pathname))
+export const tabIndex = (pathname: string) => (tabOrder as readonly string[]).indexOf(tabPath(pathname))
+/** One of the bar's own pages. A place taken out of it (Settings → Appearance) is a page like any other, with Back. */
+export const isTabPage = (pathname: string) => tabIndex(pathname) >= 0
 
 /** The route to a tab, for a <Link {...}> or navigate({...}). */
-export const tabLink = (path: TabPath) => (path === '/calendar' ? calendarLink() : { to: path })
+export const tabLink = (path: TabPath) => (path === '/calendar' ? calendarLink() : path === '/channels/journal' ? channelLink('journal') : { to: path })
 
 /** Whether a page has Back on a phone: not a tab page, which is a top level. */
 export const hasPhoneBack = (pathname: string) => !isTabPage(pathname)

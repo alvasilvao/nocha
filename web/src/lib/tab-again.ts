@@ -1,5 +1,5 @@
 // A tab tapped again while its page is on screen and already at the top (components/NavRail.tsx):
-// the event a page listens for to take its own next step (Calendar: back to today).
+// the event a page listens for to take its own next step (Calendar and the Journal: back to today).
 import { useEffect, useRef } from 'react'
 import type { TabPath } from '#/lib/settings'
 

@@ -1,5 +1,7 @@
-// Settings → Appearance: how Nocha looks, and the order of its tabs.
+// Settings → Appearance: how Nocha looks, and its tabs: which, and in what order.
 import { HomeMark } from '#/components/HomeMark'
+import { JournalMark } from '#/components/JournalMark'
+import { ProjectMark } from '#/components/ProjectMark'
 import { AgentsMark, LaterMark } from '#/components/place-marks'
 import { TodayMark } from '#/components/TodayMark'
 import { TodoMark } from '#/components/TodoMark'
@@ -8,8 +10,9 @@ import { Check, Monitor, Moon, Search, Sun } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ReorderList } from '#/components/ReorderList'
 import type { SettingsProps } from '#/components/settings/props'
+import { Switch } from '#/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
-import { MODES, PALETTES, STYLES, tabsOf } from '#/lib/settings'
+import { MODES, PALETTES, STYLES, tabsOf, tabsOffOf } from '#/lib/settings'
 import type { Mode, Style, TabId } from '#/lib/settings'
 import { cn } from '#/lib/utils'
 
@@ -133,6 +136,8 @@ function PalettePreview({ palette }: { palette: string }) {
 
 const TAB_ICONS: Record<TabId, React.ReactNode> = {
   home: <HomeMark />,
+  journal: <JournalMark />,
+  projects: <ProjectMark />,
   agents: <AgentsMark />,
   calendar: <TodayMark />,
   todo: <TodoMark />,
@@ -140,9 +145,25 @@ const TAB_ICONS: Record<TabId, React.ReactNode> = {
   search: <Search />,
 }
 
-/** The order of the rail and the phone's tab bar (components/NavRail.tsx); a sideways swipe follows it. */
+/** What's in, and the order of, the rail and the phone's tab bar (components/NavRail.tsx); a sideways swipe follows it. */
 function TabOrder({ settings, change }: SettingsProps) {
-  const items = useMemo(() => tabsOf(settings).map((t) => ({ id: t.id, label: t.name, icon: TAB_ICONS[t.id] })), [settings])
+  const items = useMemo(() => {
+    const off = tabsOffOf(settings)
+    return tabsOf(settings).map((t) => ({
+      id: t.id,
+      label: t.name,
+      icon: TAB_ICONS[t.id],
+      off: off.includes(t.id),
+      // Home stays: on a phone everything else is reached from it.
+      control: t.id !== 'home' && (
+        <Switch
+          aria-label={`Show ${t.name}`}
+          checked={!off.includes(t.id)}
+          onCheckedChange={(on) => void change({ tabsOff: (on ? off.filter((id) => id !== t.id) : [...off, t.id]).join(',') })}
+        />
+      ),
+    }))
+  }, [settings, change])
   // The list keeps the order it was dragged to: not saved, a new one, in the order before.
   const [refused, setRefused] = useState(0)
   const move = async (ids: string[]) => {
@@ -151,8 +172,8 @@ function TabOrder({ settings, change }: SettingsProps) {
   return (
     <Group
       title="Tab bar"
-      about="Drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it."
-      note="Tap the tab you’re on to go back to the top. At the top already: Calendar goes to today, Search opens the keyboard."
+      about="Turn off what you don’t use, and drag to reorder: the bar along the bottom on a phone, the rail on a computer, and swiping between tabs all follow it."
+      note="Tap the tab you’re on to go back to the top. At the top already: Calendar goes to today, Search opens the keyboard. Journal goes to today at once."
       bare
     >
       <ReorderList items={items} key={refused} onMove={(ids) => void move(ids)} look="card" />

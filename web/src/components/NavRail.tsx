@@ -1,6 +1,6 @@
 // Nocha's top-level places: a rail down the left on a computer, a tab bar along the
-// bottom on a phone. One list for both, in the order set in Settings → Appearance.
-// Home is the side panel (the Journal, the notes' pages, then the channels); Agents, Calendar,
+// bottom on a phone. One list for both: which, and in what order, is set in Settings → Appearance.
+// Home is the side panel (the Journal, the notes' pages, then the channels); the Journal, Projects, Agents, Calendar,
 // To-do, Read later and Search are pages of their own. The logo's menu (NochaMenu) is this Nocha's settings and
 // Help; what's yours is in your emoji's (ProfileMenu: the rail's foot, the phone's band). Settings shows its own sections
 // in the side panel on a computer.
@@ -10,6 +10,8 @@ import { useEffect, useRef } from 'react'
 import { CheckCheck, Search } from 'lucide-react'
 import { HomeMark } from '#/components/HomeMark'
 import { AgentsMark } from '#/components/place-marks'
+import { JournalMark } from '#/components/JournalMark'
+import { ProjectMark } from '#/components/ProjectMark'
 import { TodayMark } from '#/components/TodayMark'
 import { TodoMark } from '#/components/TodoMark'
 import { CaptureButton } from '#/components/CaptureButton'
@@ -17,12 +19,11 @@ import { ProfileMenu } from '#/components/ProfileMenu'
 import { PageMenu } from '#/components/RowMenu'
 import { markAll } from '#/lib/mark-all'
 import { withoutThread } from '#/lib/channel-link'
-import { isTabPage, tabLink } from '#/lib/page-transition'
+import { isTabPage, tabLink, tabPath } from '#/lib/page-transition'
 import type { TabPath } from '#/lib/settings'
 import { TAB_AGAIN } from '#/lib/tab-again'
 import { prefersReducedMotion } from '#/lib/viewport'
 import { cn } from '#/lib/utils'
-import { pagePath } from '#/lib/calendar-link'
 import { goKey } from '#/lib/go-keys'
 import { useParts } from '#/styles'
 
@@ -43,8 +44,8 @@ type Place = {
   /** Its sign is a word that says its name: no name under it. */
   word?: true
   count: (c: Counts) => number
-  /** Lit while this is shown (Home covers every page opened from it: channels, notes, threads, reminders). */
-  on: (pathname: string) => boolean
+  /** Its pages besides its own (and a thread open over it): lit there too. */
+  under?: string
 }
 
 const PLACES: Record<TabPath, Place> = {
@@ -53,13 +54,21 @@ const PLACES: Record<TabPath, Place> = {
     name: 'Home',
     icon: <HomeMark />,
     count: (c) => c.unread,
-    on: (p) => sectionOf(p) === 'home' && !['/todo', '/later', '/agents', '/calendar', '/search', '/help'].includes(withoutThread(p)),
   },
-  '/agents': { to: '/agents', name: 'Agents', icon: <AgentsMark />, count: () => 0, on: (p) => withoutThread(p) === '/agents' },
-  '/calendar': { to: '/calendar', name: 'Calendar', icon: (className) => <TodayMark navIcon={className} />, count: () => 0, on: (p) => p === '/calendar' },
-  '/todo': { to: '/todo', name: 'To-do', icon: <TodoMark />, count: (c) => c.todo, on: (p) => p === '/todo' },
-  '/later': { to: '/later', name: 'Read later', icon: '#later', word: true, count: (c) => c.later, on: (p) => p === '/later' },
-  '/search': { to: '/search', name: 'Search', icon: <Search />, count: () => 0, on: (p) => p === '/search' },
+  '/channels/journal': { to: '/channels/journal', name: 'Journal', icon: <JournalMark />, count: () => 0 },
+  '/projects': { to: '/projects', name: 'Projects', icon: <ProjectMark />, count: () => 0, under: '/projects/' },
+  '/agents': { to: '/agents', name: 'Agents', icon: <AgentsMark />, count: () => 0 },
+  '/calendar': { to: '/calendar', name: 'Calendar', icon: (className) => <TodayMark navIcon={className} />, count: () => 0 },
+  '/todo': { to: '/todo', name: 'To-do', icon: <TodoMark />, count: (c) => c.todo },
+  '/later': { to: '/later', name: 'Read later', icon: '#later', word: true, count: (c) => c.later },
+  '/search': { to: '/search', name: 'Search', icon: <Search />, count: () => 0 },
+}
+
+/** Which place is lit: the page's own, or else Home, for every page opened from it (channels, notes, threads, reminders). */
+function placeAt(pathname: string, order: readonly TabPath[]): TabPath | undefined {
+  const at = withoutThread(tabPath(pathname))
+  const own = placesIn(order).find((p) => p.to === at || (p.under && at.startsWith(p.under)))
+  return own?.to ?? (sectionOf(at) === 'home' && at !== '/help' ? '/' : undefined)
 }
 
 /** The places in the order Settings → Appearance put them. */
@@ -69,13 +78,14 @@ const placesIn = (order: readonly TabPath[]) => order.map((p) => PLACES[p])
  * The place already on screen, tapped again (as iOS does): scroll back to the top, without
  * reloading it or losing what's in its address (the search, the calendar's view). At the top
  * already: the place's own next step, sent as TAB_AGAIN (Calendar: today; Search: the box).
+ * The Journal goes to today at once: its top is its oldest days.
  */
 function tapAgain(e: React.MouseEvent, place: Place, pathname: string) {
-  if (pagePath(pathname) !== place.to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+  if (tabPath(pathname) !== place.to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
   e.preventDefault()
   // The side panel and the pane each scroll on their own.
   const scrollers = [document.getElementById('pane'), document.querySelector('[data-home-panel]')]
-  const up = scrollers.filter((el): el is Element => !!el && el.scrollTop > 0)
+  const up = place.to === '/channels/journal' ? [] : scrollers.filter((el): el is Element => !!el && el.scrollTop > 0)
   if (up.length) {
     const behavior = prefersReducedMotion() ? 'auto' : 'smooth'
     for (const el of up) el.scrollTo({ top: 0, behavior })
@@ -123,6 +133,7 @@ function PlaceLinks({
   dot: string
   rail?: boolean
 }) {
+  const lit = placeAt(pathname, order)
   return placesIn(order).map((p) => {
     const n = p.count(counts)
     const link = (ref?: React.RefObject<HTMLAnchorElement | null>, menuOpen = false) => (
@@ -134,7 +145,7 @@ function PlaceLinks({
         data-go={goKey(p.to)}
         title={rail ? label(p, n) : undefined}
         aria-label={label(p, n)}
-        aria-current={p.on(pagePath(pathname)) ? 'page' : undefined}
+        aria-current={p.to === lit ? 'page' : undefined}
         onClick={(e) => tapAgain(e, p, pathname)}
         className={item}
       >
@@ -217,7 +228,7 @@ export function TabBar({ pathname, counts, order }: { pathname: string; counts: 
         className={cn('tab-bar sidebar-band', ui.tabBar)}
         style={{ backgroundColor: ui.railBackground }}
       >
-        <PlaceLinks pathname={pathname} counts={counts} order={order} item={ui.tabItem} icon={ui.tabItemIcon} dot="-top-1.5 -right-3" />
+        <PlaceLinks pathname={pathname} counts={counts} order={order} item={ui.tabItem} icon={ui.tabItemIcon} dot="-top-1.5 -right-1.5 z-10" />
       </nav>
     </>
   )

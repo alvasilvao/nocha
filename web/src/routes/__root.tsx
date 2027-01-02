@@ -64,7 +64,7 @@ import { usePageHead } from '#/hooks/use-page-head'
 import { homeToTop, usePaneKey } from '#/lib/page-top'
 import { useWikilinkClicks } from '#/hooks/use-open-note'
 import { setTabOrder, trackHistory, useShownPathname } from '#/lib/page-transition'
-import { DEFAULT_SETTINGS, tabsOf, themeColorMeta } from '#/lib/settings'
+import { DEFAULT_SETTINGS, shownTabsOf, themeColorMeta } from '#/lib/settings'
 import { PARTS } from '#/styles'
 import { cn } from '#/lib/utils'
 import { BUILD, hasUnsavedDraft } from '#/lib/build'
@@ -233,9 +233,9 @@ function Layout() {
   // On a phone the side panel (channels and notes) is the page at Home.
   const atHome = shownPathname === '/'
   const counts = { unread: totalUnread, todo: todo.open, later: readLater.open }
-  // The tabs' order (Settings → Appearance): the rail and the tab bar show it, a sideways swipe follows it.
+  // The tabs and their order (Settings → Appearance): the rail and the tab bar show it, a sideways swipe follows it.
   // Agents only with something to run jobs (nocha.toml's `reply`).
-  const tabOrder = useMemo(() => tabsOf(settings).map((t) => t.path).filter((p) => runner !== false || p !== '/agents'), [settings, runner])
+  const tabOrder = useMemo(() => shownTabsOf(settings).map((t) => t.path).filter((p) => runner !== false || p !== '/agents'), [settings, runner])
   setTabOrder(tabOrder)
   // Each channel's avatar tint, for every IconTile below (components/IconTile.tsx).
   const hues = useMemo(() => new Map(channels.map((c) => [c.id, c.hue])), [channels])

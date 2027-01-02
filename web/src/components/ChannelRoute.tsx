@@ -36,6 +36,7 @@ import { channelAt, channelLink, hasThreadAt, NEW_THREAD } from '#/lib/channel-l
 import { closeOverlay } from '#/lib/overlay'
 import { channelLanded } from '#/lib/page-top'
 import { goBack, leavingBy } from '#/lib/page-transition'
+import { useTabAgain } from '#/lib/tab-again'
 import { cn } from '#/lib/utils'
 import { useParts } from '#/styles'
 import { agentOfDm } from '#/lib/dm'
@@ -179,6 +180,8 @@ function ChannelView({ channel, messages, pinned, lastReadId, intro, reply, next
   // for a later day, e.g. by a to-do's 📅) below it. Arriving lands here; they're a scroll down.
   const now = useRef<HTMLDivElement>(null)
   const openThread = useOpenThread(channel.name)
+  // The Journal's tab, tapped while it's on screen: back to today, at once as JumpToNow does.
+  useTabAgain('/channels/journal', () => channel.id === 'daily' && now.current?.scrollIntoView({ block: 'end' }))
 
   // the Journal: my daily notes. Today's is made when I start writing it (the button, or arriving at
   // #today from the quick switcher), then opens in its editor here.

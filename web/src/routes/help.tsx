@@ -96,9 +96,9 @@ const SECTIONS: Section[] = [
           <b>Move sections</b>, in the <b>⋯</b> or on holding the name of Starred or Channels.
         </li>
         <li>
-          The tabs (Home, Agents, Calendar, To-do, Read later, Search) can be put in any order in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.
+          The tabs (Home, Journal, Projects, Agents, Calendar, To-do, Read later, Search) can be put in any order, and all but Home taken out, in <Link to="/settings/{-$section}" params={{ section: 'appearance' }}>Settings → Appearance</Link>.
           On a phone, swipe sideways to go to the tab beside this one, and swipe in from the left edge to go back. The Nocha sign left of the back arrow goes straight to Home.
-          Tapping the tab you're already on scrolls back to the top.
+          Tapping the tab you're already on scrolls back to the top (Journal: to today).
         </li>
         <li>
           Two menus: <b>Nocha's logo</b> is how this Nocha runs (phone and devices, AI, voice, housekeeping, Help), and{' '}
@@ -622,7 +622,7 @@ const SECTIONS: Section[] = [
       <ul>
         <li>
           <Link to="/settings/{-$section}">Settings</Link> holds your name and avatar, the look (style, palette, light or dark), the
-          tab bar's order, notifications and quiet hours, voice, and <b>AI</b>: whose subscription or API key Nocha uses, or a model on your own computer, and
+          tab bar (which tabs, in what order), notifications and quiet hours, voice, and <b>AI</b>: whose subscription or API key Nocha uses, or a model on your own computer, and
           signing in from the page (a link to open, then a code or key).
         </li>
         <li>
