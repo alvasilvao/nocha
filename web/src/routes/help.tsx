@@ -494,8 +494,8 @@ const SECTIONS: Section[] = [
           you write a note; again, it stops and saves: at the cursor of the note you're in, or else in today's.
         </li>
         <li>
-          In the + box, <b>Ask</b> sends what you typed or said to Nocha, as a question in your direct messages,
-          and opens its thread for the answer.
+          In the + box, <b>DM</b> lists your agents: tap one and what you typed or said is sent to it, and its
+          thread opens for the answer.
         </li>
         <li>
           A recording made offline waits and is sent later. Voice needs a speech-to-text provider (Meta, OpenAI,

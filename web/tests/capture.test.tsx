@@ -72,6 +72,18 @@ const dialog = async () => within(await screen.findByRole('dialog'))
 const press = async (name: string) => fireEvent.click((await dialog()).getByRole('button', { name }))
 const box = async () => (await dialog()).getByRole<HTMLTextAreaElement>('textbox')
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+const agents = () => {
+  root.channels = [
+    { id: 'dm-tutor', dm: { label: 'Tutor', icon: '🎓' } },
+    { id: 'news', dm: null },
+    { id: 'dm-chef', dm: { label: 'Chef', icon: '🍳' } },
+    { id: 'dm-nocha', dm: { label: 'nocha', icon: '🟧' } },
+  ]
+}
+const openDms = async () => {
+  fireEvent.keyDown((await dialog()).getByRole('button', { name: 'DM an agent' }), { key: 'Enter' })
+  await screen.findByRole('menu')
+}
 /** Opens the box and types. */
 async function write(text: string) {
   fireEvent.click(screen.getByRole('button', { name: /^Write/ }))
@@ -103,17 +115,38 @@ describe('typed', () => {
     await waitFor(() => expect(server.saveCapture.mock.lastCall![0].data).toMatchObject({ to: 'task', text: 'milk' }))
   })
 
-  it('as a question: its thread opens; no Ask where nothing answers', async () => {
+  it('to the only agent: its thread opens; no DM where nothing answers', async () => {
     server.ask.mockResolvedValue({ id: 41, error: null })
     const { rerender } = show({ compose: true })
     await write('why?')
-    await press('Ask nocha')
+    await press('DM nocha')
     await waitFor(() => expect(router.history.push).toHaveBeenCalledWith(expect.stringMatching(/\/41$/), expect.anything()))
-    expect(server.ask).toHaveBeenCalledExactlyOnceWith({ data: { text: 'why?', key: expect.any(String) } })
+    expect(server.ask).toHaveBeenCalledExactlyOnceWith({ data: { text: 'why?', channel: 'dm-nocha', key: expect.any(String) } })
     root.runner = false
     rerender(<CaptureButton target={null} compose />)
     await write('why?')
-    expect((await dialog()).queryByRole('button', { name: 'Ask nocha' })).toBeNull()
+    expect((await dialog()).queryByRole('button', { name: /^DM/ })).toBeNull()
+  })
+
+  it('DM lists the agents, Nocha first, and a tap on one sends it there', async () => {
+    agents()
+    server.ask.mockResolvedValue({ id: 41, error: null })
+    show({ compose: true })
+    await write('why?')
+    await openDms()
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['nocha', '🍳Chef', '🎓Tutor'])
+    expect(server.ask).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Tutor' }))
+    await closed()
+    await waitFor(() => expect(server.ask).toHaveBeenCalledExactlyOnceWith({ data: { text: 'why?', channel: 'dm-tutor', key: expect.any(String) } }))
+    await waitFor(() => expect(router.history.push).toHaveBeenCalledWith(expect.stringMatching(/\/41$/), expect.anything()))
+  })
+
+  it('a question kept from before the DM button still goes to Nocha', async () => {
+    server.ask.mockResolvedValue({ id: 41, error: null })
+    store.all.set(1, { id: 1, key: 'old', text: 'why?', to: 'claude', at: 1 })
+    show({ compose: true })
+    await waitFor(() => expect(server.ask).toHaveBeenCalledExactlyOnceWith({ data: { text: 'why?', channel: 'dm-nocha', key: 'old' } }))
   })
 
   it('offline, it waits here and goes when the connection is back, with the same key', async () => {
@@ -349,6 +382,22 @@ describe('spoken', () => {
     await press('Save as a task')
     await waitFor(() => expect(mic.postWav).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/api\/voice\/capture\?to=task&at=\d+&key=/), mic.wav))
     await waitFor(() => expect(waiting()).toEqual([]))
+  })
+
+  it('to an agent: recording goes on while picking; then the words, or the recording, go to its DM', async () => {
+    agents()
+    server.ask.mockResolvedValueOnce({ id: 41, error: null }).mockRejectedValue(OFFLINE)
+    show()
+    await speak()
+    await openDms()
+    expect(screen.getByText('Voice note')).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Tutor' }))
+    await waitFor(() => expect(server.ask).toHaveBeenCalledExactlyOnceWith({ data: { text: 'spoken words', channel: 'dm-tutor', key: expect.any(String) } }))
+    await closed()
+    await speak()
+    await openDms()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Tutor' }))
+    await waitFor(() => expect(mic.postWav).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\?to=dm-tutor&at=/), mic.wav))
   })
 
   it('saved twice at most once: the recording goes with the words’ key', async () => {

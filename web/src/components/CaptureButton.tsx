@@ -1,8 +1,8 @@
 // Nocha's one way to jot something down, spoken or typed. One sheet (CaptureSheet): a box for the
 // words, a mic that streams what you say into it, and where it goes: "Insert" (into the note, post or
 // reply being edited, at its cursor: lib/voice-target.ts), "Today" (a `- HH:MM text` line in today's
-// note; Insert writes the same line there), "Task" (a to-do; also when words for today start with a to-do word, "task" unless nocha.toml says), "Ask" (a
-// question for the default agent in its DM, as its "Ask Nocha…" box does; its thread opens; only when something
+// note; Insert writes the same line there), "Task" (a to-do; also when words for today start with a to-do word, "task" unless nocha.toml says), "DM" (a
+// list of the agents: a tap on one sends it there, as its DM's own box does; its thread opens; only when something
 // answers, nocha.toml's reply). With an editor on screen, Insert is the big button; without one, Add to today.
 //
 // Two ways in: the mic (starts recording at once) and the + (`compose`: opens the box to type; on
@@ -32,7 +32,6 @@ import { MicButton } from '#/components/Voice'
 import { captureSaver } from '#/components/capture/save'
 import { MIN_BYTES, writeOut } from '#/components/capture/send'
 import { useCaptureQueue } from '#/components/capture/use-capture-queue'
-import { useAssistant } from '#/hooks/use-assistant'
 import { useRecorder } from '#/hooks/use-recorder'
 import { dayOfDaily } from '#/lib/daily-name'
 import { ymd } from '#/lib/dates'
@@ -71,9 +70,8 @@ export function CaptureButton({
   const taskWords = useLoaderData({ from: '__root__', select: (d) => d.taskWords ?? NO_WORDS }) // ?? an offline copy from before this
   // No voice key: no mic. The + still opens the box to type (?? an offline copy from before this).
   const voice = useLoaderData({ from: '__root__', select: (d) => d.voice ?? true })
-  // Something answers questions: the sheet's Ask (?? an offline copy from before this).
+  // Something answers questions: the sheet's DM (?? an offline copy from before this).
   const canAsk = useLoaderData({ from: '__root__', select: (d) => d.runner ?? false })
-  const assistant = useAssistant().label
   const here = target === undefined ? current : target
   // Where this capture goes by default: the big button in the sheet, and where it goes if it stops by itself.
   const [primary, setPrimary] = useState<Primary>('today')
@@ -269,8 +267,8 @@ export function CaptureButton({
   const hereName = here && (here.note ? `this note (${targetWhere(here)})` : here.title)
   const label = compose
     ? here
-      ? `${say}: in ${hereName}, to today, a task${canAsk ? `, or ask ${assistant}` : ''}`
-      : `${say}: to today, a task${canAsk ? `, or ask ${assistant}` : ''}`
+      ? `${say}: in ${hereName}, to today, a task${canAsk ? ', or DM an agent' : ''}`
+      : `${say}: to today, a task${canAsk ? ', or DM an agent' : ''}`
     : here
       ? `Voice: in ${hereName}, or to today`
       : 'Voice note to today, or a task'

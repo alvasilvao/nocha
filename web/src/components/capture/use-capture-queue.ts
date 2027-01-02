@@ -1,15 +1,14 @@
 // The captures waiting on this device (lib/voice-queue.ts): sending them, and saying where each went.
 import { useNavigate, useRouter } from '@tanstack/react-router'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { preview, toastCaptured } from '#/components/capture-toast'
 import { MIN_BYTES, nothingHeard, refused, send } from '#/components/capture/send'
 import type { Saved } from '#/components/capture/send'
-import { useAssistant } from '#/hooks/use-assistant'
+import { useDms } from '#/hooks/use-assistant'
 import { changeKey } from '#/lib/change-key'
 import { dayNamed, dayOfDaily } from '#/lib/daily-name'
 import { ymd } from '#/lib/dates'
-import { DM_CHANNEL } from '#/lib/dm'
 import { errorText, isUnavailable } from '#/lib/errors'
 import { noteSlug } from '#/lib/note-links'
 import { savedOffline } from '#/lib/notice'
@@ -49,7 +48,9 @@ function setPending(n: number) {
 export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string) => string) => void) {
   const navigate = useNavigate()
   const router = useRouter()
-  const assistant = useAssistant().label
+  // A ref: `saved` stays the same as the channels load again, or what waits would be sent each time.
+  const dms = useRef<{ id: string; label: string }[]>([])
+  dms.current = useDms()
   const pending = useSyncExternalStore(watchPending, () => pendingCount, () => 0)
   const [sending, setSending] = useState(false)
 
@@ -75,13 +76,14 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
       if (r.empty) return void nothingHeard()
       if (r.asked && r.postId) {
         const thread = r.postId
-        const openThread = () => openThreadOver(router, DM_CHANNEL, thread)
-        if (r.error) toast.error(`Asked, but ${assistant} couldn’t start: ${r.error}`)
+        const openThread = () => openThreadOver(router, r.id, thread)
+        const agent = dms.current.find((d) => d.id === r.id)?.label ?? 'the agent'
+        if (r.error) toast.error(`Asked, but ${agent} couldn’t start: ${r.error}`)
         // Asked just now: its thread opens. Sent late (it waited offline): a toast to open it.
         if (Date.now() - p.at < 15_000) return void openThread()
-        return toast(`Asked ${assistant}`, { icon: '✨', description: preview(r.text), action: { label: 'Open', onClick: openThread } })
+        return toast(`Sent to ${agent}`, { icon: '✨', description: preview(r.text), action: { label: 'Open', onClick: openThread } })
       }
-      if (r.notAsked) toast('Nothing answers questions here, so it went in today', { icon: '✨' })
+      if (r.notAsked) toast('No agent to answer it, so it went in today', { icon: '✨' })
       // In the day's own note it's a line as any capture's: its toast, with Undo.
       if (p.to === 'append' && !(r.appended && r.line)) {
         // Words for a note's cursor, sent late: at the end of that note (or in today's, if it's gone).
@@ -101,7 +103,7 @@ export function useCaptureQueue(dailyFolder: string, setText: (next: (t: string)
         day: day && day !== today ? day : undefined,
       })
     },
-    [open, router, assistant],
+    [open, router],
   )
 
   /**

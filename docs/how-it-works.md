@@ -342,7 +342,7 @@ The round + (bottom right on a phone, in the rail on a computer) opens a box to 
 streams to Muse and shows in grey as you speak (other providers: the text comes when you stop); Insert puts the final text at the cursor of the note
 or box being edited (~0.3 s), autosaved like typing (in today's note as Today writes it: `- HH:MM text`, or a to-do). If streaming fails, the recording is sent as a file instead (slower).
 Today adds it to today's note (`- HH:MM text`, under `## Log` if there is one, else above the to-dos at the bottom; Undo in the toast), Task as a to-do
-there, and Ask sends it to the default agent. Captures wait in the browser until saved, so they survive no connection.
+there, and DM lists the agents: a tap on one sends it there. Captures wait in the browser until saved, so they survive no connection.
 Speech → text is done by the provider chosen in Settings → Voice: Meta's Muse, OpenAI, Groq, ElevenLabs, Mistral,
 Deepgram or your own
 OpenAI-compatible server, called by Nocha's server with that provider's key from Nocha's keys file

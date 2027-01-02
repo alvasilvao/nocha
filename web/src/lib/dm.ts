@@ -12,8 +12,11 @@ export const NOCHA_ICON = '🟧'
 /** The default agent as lib/agents.py has it with no agents/nocha/agent.toml. */
 export const DEFAULT_AGENT = { id: 'nocha', label: 'nocha', icon: NOCHA_ICON } as const
 
+/** A DM's channel id. */
+export type DmId = `dm-${string}`
+
 /** The DM channel with an agent. */
-export const dmChannelOf = (agent: string) => DM_PREFIX + agent
+export const dmChannelOf = (agent: string): DmId => `${DM_PREFIX}${agent}`
 
 /** The DM with the default agent. */
 export const DM_CHANNEL = dmChannelOf(DEFAULT_AGENT.id)
@@ -32,6 +35,8 @@ export function agentOfDm(channelId: string): string | null {
   const id = channelId.slice(DM_PREFIX.length)
   return /^[a-z0-9][a-z0-9-]*$/.test(id) ? id : null
 }
+
+export const isDm = (channelId: string): channelId is DmId => agentOfDm(channelId) !== null
 
 /** Match the slug made by bin/agent. Agent names are also their @mentions. */
 export function agentNameOf(name: string) {

@@ -3,7 +3,8 @@
 import { toast } from 'sonner'
 import { ask } from '#/functions/agent'
 import { appendDictation, saveCapture } from '#/functions/voice'
-import { DM_CHANNEL } from '#/lib/dm'
+import { DM_CHANNEL, isDm } from '#/lib/dm'
+import type { DmId } from '#/lib/dm'
 import { errorText, isSignedOut, isUnavailable } from '#/lib/errors'
 import type { LiveStream } from '#/lib/live'
 import { postWav } from '#/lib/recorder'
@@ -12,8 +13,8 @@ import type { Pending } from '#/lib/voice-queue'
 /** A recording shorter than this has nothing in it. */
 export const MIN_BYTES = 44 + 19_200 // 0.4 s
 
-// asked: put to the default agent (postId: the question's post in its DM; error: its answer couldn't start). notAsked:
-// a recording meant for Claude with nothing to answer it, so it went in today's note.
+// asked: sent to an agent (id: its DM; postId: the post there; error: its answer couldn't start). notAsked:
+// a recording meant for an agent with nothing to answer it, or the agent gone, so it went in today's note.
 export type Saved = {
   id: string
   line?: string
@@ -27,10 +28,10 @@ export type Saved = {
   notAsked?: boolean
 }
 
-/** Asks Claude, answering as the capture route does for to=claude. */
-export const askNow = async (text: string, key?: string): Promise<Saved> => {
-  const r = await ask({ data: { text, key } })
-  return { id: DM_CHANNEL, postId: r.id, error: r.error, text, asked: true }
+/** Sends it to an agent, answering as the capture route does for a DM. */
+export const askNow = async (text: string, channel: DmId, key?: string): Promise<Saved> => {
+  const r = await ask({ data: { text, channel, key } })
+  return { id: channel, postId: r.id, error: r.error, text, asked: true }
 }
 
 export const nothingHeard = () => toast('Didn’t catch anything', { icon: '🎤' })
@@ -56,7 +57,7 @@ export const refused = (p: Pending, e: unknown) => {
 export async function send(p: Pending): Promise<Saved> {
   if (p.wav) return (await postWav(captureUrl(p), p.wav)) as Saved
   const text = p.text ?? ''
-  if (p.to === 'claude') return askNow(text, p.key)
+  if (p.to === 'claude' || isDm(p.to)) return askNow(text, p.to === 'claude' ? DM_CHANNEL : p.to, p.key)
   if (p.to === 'append' && p.noteId) {
     try {
       return { ...(await appendDictation({ data: { id: p.noteId, text, at: p.at, key: p.key } })), text, appended: true }

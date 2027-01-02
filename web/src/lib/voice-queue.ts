@@ -1,10 +1,12 @@
 // Captures (spoken or typed) waiting to be sent, kept in the browser (IndexedDB) until Nocha has saved them,
 // so a thought recorded with no connection isn't lost. Browser only.
 import { changeKey } from '#/lib/change-key'
+import type { DmId } from '#/lib/dm'
 import { idbStore } from '#/lib/idb'
 
 // append: words meant for a note's cursor, added to the end of that note (noteId) when sent.
-// note: from before the Note button went; sent as today. claude: a question for the default agent, in its DM.
+// note: from before the Note button went; sent as today. A DM's channel: for its agent.
+// claude: from before the DM button; the default agent's.
 // Either a recording (wav) or words typed or already written out (text).
 // key: its own, so that sent twice (the answer never came) it's saved once (server/once.server.ts).
 // held: a recording this page is still writing out (typed: the words typed with it). Nobody sends it meanwhile; if
@@ -14,7 +16,7 @@ export type Pending = {
   key?: string
   wav?: Blob
   text?: string
-  to: 'today' | 'note' | 'task' | 'append' | 'claude'
+  to: 'today' | 'note' | 'task' | 'append' | 'claude' | DmId
   at: number
   noteId?: string
   title?: string

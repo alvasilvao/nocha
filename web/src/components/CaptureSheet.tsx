@@ -1,19 +1,23 @@
 // The capture sheet (CaptureButton): a box for the words, typed or spoken, and where they go. The mic
 // streams what you say into the box; "Type instead" leaves it there to fix, a place's button saves it there at
-// once (Ask: a question for the default agent, in its DM, whose thread then opens). It closes then, and
+// once (DM: a message to the agent picked from a list, whose thread then opens). It closes then, and
 // a toast says where they went. Centred on every screen. Rendered in a portal, so it takes the page's colours, not the
 // dark side panel's.
-import { CalendarPlus, CircleAlert, Keyboard, ListTodo, Loader2, Mic, Sparkles, TextCursorInput, X } from 'lucide-react'
+import { CalendarPlus, CircleAlert, Keyboard, ListTodo, Loader2, Mic, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
+import { AgentIcon } from '#/components/AgentIcon'
+import { AgentsMark } from '#/components/place-marks'
 import { RecordingMeter } from '#/components/Voice'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
+import { useDms } from '#/hooks/use-assistant'
+import type { DmId } from '#/lib/dm'
 import { cn } from '#/lib/utils'
-import { useAssistant } from '#/hooks/use-assistant'
 
-// here: into the editor the sheet was opened from, at its cursor. claude: asked in the default agent's DM.
-export type SaveTo = 'today' | 'task' | 'here' | 'claude'
+// here: into the editor the sheet was opened from, at its cursor. A DM's channel: sent to its agent there.
+export type SaveTo = 'today' | 'task' | 'here' | DmId
 /** The big button: Insert (an editor is on screen) or Add to today. */
 export type Primary = 'today' | 'here'
 
@@ -73,11 +77,10 @@ export function CaptureSheet({
   intoWhere?: string
   /** The editor is today's daily note: Insert already goes in today, so no "Today" button. */
   intoToday?: boolean
-  /** Something answers questions (nocha.toml's reply): the Ask button shows. */
+  /** Something answers questions (nocha.toml's reply): the DM button shows. */
   canAsk?: boolean
   onCancel: () => void
 }) {
-  const assistant = useAssistant().label
   const stage = state?.stage
   const live = stage === 'starting' || stage === 'recording'
   const recording = stage === 'recording'
@@ -210,16 +213,7 @@ export function CaptureSheet({
                 onRecord && <Small icon={<Mic />} name="Speak" onClick={onRecord} label="Speak" title="Speak: the words come into the box" />
               )}
               <Small icon={<ListTodo />} name="Task" onClick={() => onSave('task')} disabled={!canSave} label="Save as a task" title="A to-do" />
-              {canAsk && (
-                <Small
-                  icon={<Sparkles />}
-                  name="Ask"
-                  onClick={() => onSave('claude')}
-                  disabled={!canSave}
-                  label={`Ask ${assistant}`}
-                  title={`Ask ${assistant}: a question in your DM, answered in its thread`}
-                />
-              )}
+              {canAsk && <DmButton disabled={!canSave} onPick={onSave} />}
               {primary === 'here' && !intoToday && (
                 <Small icon={<CalendarPlus />} name="Today" onClick={() => onSave('today')} disabled={!canSave} label="Add to today" title="Add to today’s note" />
               )}
@@ -281,32 +275,50 @@ function title(state: SheetState | null) {
   }
 }
 
-/** A small button beside the big one: its icon, its name under it. */
+/** DM: the agents, and a tap on one sends it there. With only one agent there's nothing to pick: it's sent to it. */
+function DmButton({ disabled, onPick }: { disabled: boolean; onPick: (to: DmId) => void }) {
+  const dms = useDms()
+  const look = { icon: <AgentsMark />, name: 'DM', disabled }
+  if (dms.length === 1)
+    return <Small {...look} onClick={() => onPick(dms[0].id)} label={`DM ${dms[0].label}`} title={`Send it to ${dms[0].label}, answered in a thread`} />
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Small {...look} label="DM an agent" title="Send it to an agent, answered in a thread" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" collisionPadding={8} className="max-w-[calc(100vw-1rem)] min-w-48">
+        {dms.map((d) => (
+          <DropdownMenuItem key={d.id} onSelect={() => onPick(d.id)} className="min-h-11 text-[15px] md:min-h-9 md:text-sm">
+            <span aria-hidden className="w-5 shrink-0 text-center">
+              <AgentIcon icon={d.icon} />
+            </span>
+            <span className="truncate">{d.label}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** A small button beside the big one: its icon, its name under it. The rest of its props are a menu's, when it opens one. */
 export function Small({
   icon,
   name,
   label,
-  title,
-  onClick,
-  disabled,
   className,
-}: {
+  ...props
+}: Omit<React.ComponentProps<typeof Button>, 'children' | 'name'> & {
   icon: React.ReactNode
   name: string
   label: string
   title: string
-  onClick: () => void
-  disabled?: boolean
-  className?: string
 }) {
   return (
     <Button
       variant="outline"
+      {...props}
       className={cn('h-12 w-11 shrink-0 flex-col gap-0.5 px-0 text-[11px] leading-none font-medium [&_svg:not([class*=size-])]:size-4.5', className)}
-      onClick={onClick}
-      disabled={disabled}
       aria-label={label}
-      title={title}
       data-small
     >
       {icon}

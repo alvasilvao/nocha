@@ -9,6 +9,7 @@ import { appendDictation, saveCapture } from '#/functions/voice'
 import { changeKey } from '#/lib/change-key'
 import { dayOfDaily } from '#/lib/daily-name'
 import { logLine, ymd } from '#/lib/dates'
+import { isDm } from '#/lib/dm'
 import { errorText, isUnavailable } from '#/lib/errors'
 import type { LiveStream } from '#/lib/live'
 import { savedOffline } from '#/lib/notice'
@@ -157,7 +158,7 @@ export function captureSaver({
       return void nothingHeard()
     }
     try {
-      const r = to === 'claude' ? await askNow(all, held.key) : { ...(await saveCapture({ data: { to, text: all, at, key: held.key } })), text: all }
+      const r = isDm(to) ? await askNow(all, to, held.key) : { ...(await saveCapture({ data: { to, text: all, at, key: held.key } })), text: all }
       await held.drop()
       saved({ wav, to, at }, r)
     } catch (e) {

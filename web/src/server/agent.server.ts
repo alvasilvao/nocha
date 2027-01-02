@@ -73,6 +73,9 @@ export function moveOldDmFolder() {
   syncFeeds({ force: true })
 }
 
+/** Whether an agent's DM is there: the default agent's always is, another's goes with its agent. */
+export const hasDm = (channel: string) => channel === DM_CHANNEL || !!stmt('SELECT 1 FROM channels WHERE id = ?').get(channel)
+
 /** The DM's folder in the vault, made (and tagged as the channel) if it has none yet. */
 function dmFolder(channel: string): string {
   const agent = agentOfDm(channel)
