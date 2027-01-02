@@ -35,6 +35,18 @@ class Usage(unittest.TestCase):
         for p in jobs.LOGS.glob("*.jsonl"):
             p.unlink()
 
+    def test_helpers_cost_but_the_turns_and_the_main_model_are_the_runs(self):
+        used = {"input": 10, "output": 5, "cacheRead": 1, "cacheWrite": 0, "cost": {"total": 0.1}}
+        said = {"type": "message_end", "message": {"role": "assistant", "model": "gpt", "usage": used}}
+
+        def helper(model, tool="agent"):
+            return {"type": "tool_execution_update", "toolName": tool, "partialResult": {"details": {"helper": {"model": model, "usage": used}}}}
+        m = meter(said, helper("gpt"), helper("small"), helper("gpt", "bash"),
+                  {"type": "tool_execution_update", "toolName": "agent", "partialResult": {"content": []}})
+        d = m.line(RUN, 1)
+        self.assertEqual((d["turns"], d["main"], d["cost"]), (1, "gpt", 0.3))
+        self.assertEqual((d["models"]["gpt"]["in"], d["models"]["small"]["in"]), (20, 10))
+
     def test_main_and_supporting_searches_survive_enrichment(self):
         init = {"type": "system", "subtype": "init", "model": "opus"}
         end = result(0.5, 100)

@@ -300,11 +300,15 @@ def program_places(names):
     return out
 
 
+# What lib/page-text.mjs, which reads web pages in a run, is made with.
+PAGE_READER = ("web/package.json", "web/node_modules")
+
+
 def read_places(cwd, places=(), programs=(), *, pi, own=True):
     """Runtime dependencies and this Pi session (own), in addition to the job's grants."""
     home = pathlib.Path.home()
     own = [pi.folder(), pi.sessions(cwd)] if own else []
-    return [*SYSTEM_READ, cwd, *places, *(jobs.CODE / d for d in ("bin", "lib", "templates")), jobs.SETTINGS,
+    return [*SYSTEM_READ, cwd, *places, *(jobs.CODE / d for d in ("bin", "lib", "templates", *PAGE_READER)), jobs.SETTINGS,
             home / ".gitconfig", home / ".config" / "git", *own,
             *program_places([pi.program, "node", sys.executable, "python3", "git", *programs]), *EXTRA_READ]
 

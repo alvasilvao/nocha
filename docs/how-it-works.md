@@ -39,7 +39,7 @@ nothing is posted. Full transcripts of each run, for 30 days: `logs/<job>-<time>
 What each AI call used (a run, a reply, a DM, a draft) is a line in the data folder's `usage.jsonl`: whose it was, the
 models, tokens and the cost at API prices, as Pi reports it (`lib/usage.py`; no text). Settings → Stats adds it
 up per agent and per job. Expand a job to compare costs by model and open its run history for the selected period.
-Each run counts once under its main model, including the cost of supporting models. Pi does not report web searches: only runs
+Each run counts once under its main model, including the cost of supporting models and of its helper agents. Pi does not report web searches: only runs
 from before, on Claude Code, have those counts. On startup, Nocha adds roles and search counts from remaining transcripts.
 When the main model is unknown, Stats groups the models used together and leaves their roles unknown. The History tab on the job shows all recorded runs.
 Expand a run to see its engine, steps, token counts and cost per model. The nightly backup keeps these figures even

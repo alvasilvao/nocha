@@ -26,6 +26,8 @@ calendar = false                       # today's events (titles and times); with
 - `job` is the job's own folder, `job:data` its results, `notes:<folder>` a folder of the vault,
   `notes` the whole vault.
 - Anything not listed is refused. A refusal is never turned into a question that nobody is there to answer.
+- A page it fetches comes as markdown (`lib/page-text.mjs`): the article, or all but the menus when the page is a list.
+  A long one comes in parts, and the agent is told so. PDFs and other files aren't read.
 - No extensions, plugins, skills or tools of your own reach a job: a run loads only Nocha's, and gets its rules from
   Nocha, not from a folder.
 
@@ -51,7 +53,7 @@ Each rule is enforced twice where it can be:
      A place that is a link (`notes:Daily` pointing elsewhere) is refused, and links in a place
      aren't granted: Landlock holds where a path really is, so a link could widen it.
    - **Reads**: only the job's `read` and `write` places, its own folder, the system's folders
-     (`/usr`, `/etc`, …: `SYSTEM_READ`), the code's `bin/`, `lib/` and `templates/`, `nocha.toml`, Pi's
+     (`/usr`, `/etc`, …: `SYSTEM_READ`), the code's `bin/`, `lib/` and `templates/` and the packages that read web pages (`web/node_modules`), `nocha.toml`, Pi's
      folder, the conversations of the folder it works in, and where Pi, Node, Python, git and the job's `commands`
      are installed. Not your home folder, Nocha's keys or database, other jobs, or notes
      outside its places. A tool installed somewhere else: `NOCHA_RUN_READ` (folders, `:` between them).

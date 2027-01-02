@@ -215,7 +215,7 @@ class Allowed(unittest.TestCase):
             (d / "v/Ok/out").symlink_to(d / "pi/auth.json")
             (d / "v/Ok/nowhere").symlink_to(d / "pi/new.json")
             (d / "ext/node_modules/typebox/package.json").write_text('{"type": "module", "main": "index.js"}')
-            (d / "ext/node_modules/typebox/index.js").write_text("export const Type = { Object: (x) => x, String: (x) => x }")
+            (d / "ext/node_modules/typebox/index.js").write_text("export const Type = { Object: (x) => x, String: (x) => x, Number: (x) => x, Boolean: (x) => x, Optional: (x) => x }")
             package = d / "ext/node_modules/@earendil-works/pi-coding-agent"
             package.mkdir(parents=True)
             (package / "package.json").write_text('{"type": "module", "main": "index.js"}')

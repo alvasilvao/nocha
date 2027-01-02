@@ -66,12 +66,21 @@ class Meter:
             self.turns += 1
             m = ev["message"]
             self.main = self.main or m.get("model")
-            if (u := m.get("usage")) is None:
-                return
-            sums = self.pi.setdefault(m.get("model") or "pi", dict.fromkeys(KEYS, 0))
-            for k, theirs in PI_KEYS.items():
-                sums[k] += u.get(theirs) or 0
-            sums["cost"] += (u.get("cost") or {}).get("total") or 0
+            self.add(m)
+        elif kind == "tool_execution_update" and ev.get("toolName") == "agent":
+            # A helper's answer (lib/pi-rules.ts): it costs, but the turns and the main model are the run's own.
+            if helper := ((ev.get("partialResult") or {}).get("details") or {}).get("helper"):
+                self.engine, self.worked = "pi", True
+                self.add(helper)
+
+    def add(self, m):
+        """What one of pi's answers used."""
+        if (u := m.get("usage")) is None:
+            return
+        sums = self.pi.setdefault(m.get("model") or "pi", dict.fromkeys(KEYS, 0))
+        for k, theirs in PI_KEYS.items():
+            sums[k] += u.get(theirs) or 0
+        sums["cost"] += (u.get("cost") or {}).get("total") or 0
 
     def run_details(self, resumed=False):
         # Claude's final search counters are session totals. Never attribute a resumed session's

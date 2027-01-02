@@ -4,6 +4,7 @@
 // Where a run reads, writes and connects is also held by Landlock and the proxy (lib/runner.py).
 import { execFile } from "node:child_process";
 import { sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createBashTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { allowed, matches, place, visible, type Command } from "./pi-words.ts";
@@ -18,6 +19,9 @@ type Rules = {
   closed: string;
   child: string[];
 };
+
+const PART = 50_000; // characters of a page at a time
+const PARSE_MS = 10_000; // most pages take well under a second
 
 export default function (pi: ExtensionAPI) {
   const rules: Rules | null = JSON.parse(process.env.NOCHA_PI_RULES || "null");
@@ -91,13 +95,24 @@ export default function (pi: ExtensionAPI) {
         description: Type.String({ description: "A few words saying what it's for" }),
         prompt: Type.String({ description: "The task, with everything it needs to know" }),
       }),
-      async execute(_id, params, signal) {
+      async execute(_id, params, signal, onUpdate) {
         const [program, ...args] = rules.child;
         const env = { ...process.env, NOCHA_PI_RULES: JSON.stringify({ ...rules, child: [] }) };
         const out = await new Promise<string>((done, fail) => {
           const run = execFile(program, args, { env, signal, maxBuffer: 50_000_000 }, (err, stdout, stderr) =>
             err ? fail(new Error(stderr || err.message)) : done(stdout),
           );
+          // What each of its answers used, as it's said, so a helper that's stopped counts too (lib/usage.py).
+          let rest = "";
+          run.stdout?.on("data", (chunk) => {
+            const lines = (rest + chunk).split("\n");
+            rest = lines.pop() ?? "";
+            for (const line of lines) {
+              if (!line.startsWith('{"type":"message_end"')) continue;
+              const { role, model, usage } = JSON.parse(line).message ?? {};
+              if (role === "assistant") onUpdate?.({ content: [], details: { helper: { model, usage } } });
+            }
+          });
           run.stdin?.end(params.prompt);
         });
         const end = out
@@ -140,25 +155,71 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "web_fetch",
     label: "Fetch a page",
-    description: "Fetch a web page (http or https) and return its text",
-    parameters: Type.Object({ url: Type.String({ description: "The page's address" }) }),
+    description: "Fetch a web page (http or https) and return its text as markdown, with its links. A long one comes in parts",
+    parameters: Type.Object({
+      url: Type.String({ description: "The page's address" }),
+      from: Type.Optional(Type.Number({ description: "For the next part of a long page: the character to start at" })),
+      whole: Type.Optional(Type.Boolean({ description: "Everything on the page, its menus too, not only its main text" })),
+    }),
     async execute(_id, params, signal) {
       if (!/^https?:\/\//i.test(params.url)) throw new Error("only http and https addresses");
-      const body = await new Promise<string>((done, fail) =>
+      const got = await new Promise<Buffer>((done, fail) =>
         execFile(
           "curl",
-          ["-sSL", "--fail", "--proto", "=http,https", "--max-time", "30", "--max-filesize", "5000000", "--", params.url],
-          { maxBuffer: 6_000_000, signal },
-          (err, stdout, stderr) => (err ? fail(new Error(stderr || err.message)) : done(stdout)),
+          // What it is and where it ended up, on two lines after the page.
+          ["-sSL", "--fail", "--proto", "=http,https", "--max-time", "30", "--max-filesize", "5000000",
+            "-w", "\n%{content_type}\n%{url_effective}", "--", params.url],
+          { maxBuffer: 6_000_000, signal, encoding: "buffer" },
+          (err, stdout, stderr) => (err ? fail(new Error(stderr.toString() || err.message)) : done(stdout)),
         ),
       );
-      const text = body
-        .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ")
-        .replace(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/[ \t]+/g, " ")
-        .replace(/\s*\n\s*/g, "\n");
-      return { content: [{ type: "text", text: text.slice(0, 50_000) }], details: {} };
+      const text = await readable(got, params.whole === true, signal);
+      const from = Math.min(Math.max(0, Math.floor(params.from ?? 0)), text.length);
+      const end = Math.min(from + PART, text.length);
+      const more = end < text.length ? `\n\n[Cut here: characters ${from} to ${end} of ${text.length}. Fetch it again with from: ${end} for more.]` : "";
+      return { content: [{ type: "text", text: (text.slice(from, end) || "Nothing to read there.") + more }], details: {} };
     },
   });
 }
+
+/** What curl gave, as text: a web page as markdown, any other text as it is. */
+async function readable(got: Buffer, whole: boolean, signal?: AbortSignal): Promise<string> {
+  const urlAt = got.lastIndexOf(10);
+  const typeAt = got.lastIndexOf(10, urlAt - 1);
+  const url = got.toString("utf8", urlAt + 1);
+  const type = got.toString("utf8", typeAt + 1, urlAt).toLowerCase();
+  const raw = got.subarray(0, typeAt);
+  const kind = type.split(";")[0].trim();
+  if ((kind && !/^text\/|json|xml|javascript|yaml|octet-stream/.test(kind)) || raw.subarray(0, 1000).includes(0))
+    throw new Error(`It's ${kind || "not text"}: only web pages and text can be read`);
+  const start = raw.toString("latin1", 0, 2000);
+  const isPage = /html/.test(kind) || (!kind && /<(!doctype html|html|body)\b/i.test(start));
+  const charset = /charset=["']?([\w-]+)/.exec(type)?.[1] ?? (isPage ? /<meta[^>]{0,200}charset=["']?([\w-]+)/i.exec(start)?.[1] : undefined);
+  let body: string;
+  try {
+    body = new TextDecoder(charset ?? "utf-8").decode(raw);
+  } catch {
+    body = raw.toString(); // a charset nobody knows
+  }
+  if (!isPage) return body;
+  const page = await new Promise<string>((done) => {
+    const run = execFile(
+      process.execPath,
+      ["--max-old-space-size=512", fileURLToPath(new URL("page-text.mjs", import.meta.url)), url, whole ? "whole" : ""],
+      { timeout: PARSE_MS, killSignal: "SIGKILL", maxBuffer: 20_000_000, signal, env: { PATH: process.env.PATH } },
+      (err, stdout) => done(err ? "" : stdout),
+    );
+    run.stdin?.on("error", () => {}); // it ended before reading it all
+    run.stdin?.end(body);
+  });
+  return page || plain(body);
+}
+
+/** A page lib/page-text.mjs couldn't read, or not in time. */
+const plain = (body: string) =>
+  body
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n");
