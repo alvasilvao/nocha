@@ -26,7 +26,7 @@ device sessions, scripts and configuration. The launcher requires local trust co
 for imported spaces. The Docker mask protects the ordinary notes path. Other tools on the host
 can still see hidden files. Exclude them from live synchronization and public repositories.
 Your AI sign-ins, Nocha's other keys and its Tailscale sign-in aren't in the space: they're in Docker volumes, which anyone
-who can use Docker on this computer can read. Copies of a space from an older version may have keys in `.nocha/.env`
+who can use Docker on this computer can read
 ([what isn't in your space](docs/install.md#what-isnt-in-your-space)).
 
 ## Known gaps

@@ -16,7 +16,7 @@ then Nocha and the scheduler; if either ends, the container ends and Docker star
 - `/home/node/.pi/agent`: the AI sign-ins, a named volume (`nocha-pi`), never a folder: its
   config entries must stay root's so runs can't change them, and `docker/start` refuses otherwise.
 - `/secrets`: Nocha's other keys, a named volume (`nocha-secrets`) with a folder per space (`NOCHA_SECRETS`). `bin/nocha` makes the
-  folder and moves keys an older version left in the space. Without `NOCHA_SECRETS` they're in `/data/.env`.
+  folder. Without `NOCHA_SECRETS` they're in `/data/.env`.
 - `/run/nocha-management`: requests to the updater, a named volume (`nocha-management`).
 - Which of these aren't in the space, and what losing them means:
   [what isn't in your space](../docs/install.md#what-isnt-in-your-space).

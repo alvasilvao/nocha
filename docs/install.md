@@ -75,9 +75,7 @@ Some of it is only passing through: requests to the updater (the Docker volume `
 of the containers, and the copy of your notes and jobs an update is tried on, deleted after. [Start fresh](#start-fresh)
 puts the data from before beside the space, not in it.
 
-So no key of Nocha's is in the space. An older version kept some there (`.nocha/.env` and `.nocha/state/tailscale/node/`): the
-first start of this one moves them to Docker, and going back with `nocha rollback` puts `.nocha/.env` back. Copies and
-backups of the space from before still have them. A key you wrote in a note or a job is wherever you put it. What Nocha writes for you to read is among your notes, not in `.nocha/`: posts, threads and DMs, saved articles.
+So no key of Nocha's is in the space. A key you wrote in a note or a job is wherever you put it. What Nocha writes for you to read is among your notes, not in `.nocha/`: posts, threads and DMs, saved articles.
 
 ## Requirements
 
@@ -102,8 +100,7 @@ backups of the space from before still have them. A key you wrote in a note or a
   day may not be. Sign in from Settings → AI, or in a terminal on the computer Nocha runs on: `bin/nocha exec pi`, then
   `/login`. The sign-in is in the Docker volume `nocha-pi`, apart from any Pi of your own, so jobs don't see your
   settings or other projects. Without one Nocha works, but nothing posts or answers.
-  A Claude subscription can't be used: Nocha no longer runs Claude Code
-  ([coming from a version that did](#coming-from-a-version-with-claude-code)). Claude's models are there with a
+  A Claude subscription can't be used: Anthropic doesn't allow it in other agents. Claude's models are there with a
   Claude API key, GitHub Copilot, OpenCode Go or OpenRouter.
 - Optional: **Tailscale**, to reach Nocha from your phone.
 
@@ -218,23 +215,6 @@ leave none running.
 
 Pi comes in the image. Its version is pinned (`PI_VERSION` in `docker/Dockerfile`): a new one comes with an update of
 Nocha, and never by itself.
-
-### Coming from a version with Claude Code
-
-Nocha now runs everything on Pi. After the update your notes, posts, jobs and settings are as they were, and:
-1. **Choose an AI** in Settings → AI, if Claude was the one in use. Until then jobs wait and nothing answers.
-2. **Give a model to the jobs and agents that were set to Claude.** The same page lists them. Each waits until you do:
-   Nocha never sends its work to another company by itself.
-3. Threads from before carry on, with a new conversation that starts from the post and the thread.
-
-Nocha no longer reads the `.claude/` folder in your notes. If you changed its rules, name the folders that threads and
-DMs may not change in `nocha.toml` ([`[conversations]`](#how-the-folders-connect)), and copy instructions of your own
-(`.claude/AGENTS.md`) to Settings → Instructions. Nocha leaves the folder as it is. The old sign-in stays in the Docker volume `nocha-claude`, which Nocha no
-longer uses; keep it while you may still want to `rollback`.
-
-**Installed with `git clone -b release`** (how it was done before)? `git pull && bin/nocha update` there, once:
-it moves Nocha to `~/.local/share/nocha` with its settings; notes, data and sign-ins stay where they are. The
-clone can be deleted afterwards.
 
 ## How the folders connect
 
@@ -497,7 +477,6 @@ docker volume rm nocha-management             # pending management requests
 docker volume rm nocha-pi                     # your AI sign-ins
 docker volume rm nocha-secrets nocha-tailscale  # Nocha's other keys, its Tailscale sign-in
 docker volume rm nocha_recovery               # the second copy of your notes' and Nocha's data's history, if you want it gone too
-docker volume rm nocha-claude                 # Claude's sign-in, only there from an older version
 docker rmi $(docker images -q nocha)          # Nocha's images (about 1 GB each)
 rm -rf ~/.local/share/nocha ~/.local/bin/nocha  # its install folder
 tailscale serve --https=443 off             # if this computer's own Tailscale served it
