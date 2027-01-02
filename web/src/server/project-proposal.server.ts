@@ -58,7 +58,6 @@ export function projectProposal(raw: unknown) {
     '**' + input.icon + ' ' + plain(name) + '**', plain(input.description),
     (existing ? '**Use folder** · ' : '**New folder** · ') + plain(folder),
     '**Agent** · `@' + agentName + '` · ' + (input.write ? 'can edit' : 'read only') + ' · project folder only · web ' + (input.web ? 'on' : 'off') + ' · memory ' + (input.remember ? 'on' : 'off'),
-    ...(input.web ? ['A web page could trick the agent into sharing private project notes.'] : []),
     plain(input.instructions),
     existing ? '**README** · only if missing' : '**README**', plain(overview),
     ...notes.map((n) => '**Note · ' + plain(n.title) + '**\n\n' + plain(n.body)),

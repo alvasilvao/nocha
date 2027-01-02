@@ -101,7 +101,7 @@ it('requires confirmation before saving broader permissions', async () => {
   fireEvent.click(screen.getByLabelText('Allow web access'))
   fireEvent.click(screen.getByText('Save changes'))
   expect(server.saveProjectSettings).not.toHaveBeenCalled()
-  expect(await screen.findByText(/trick it into sharing/)).toBeTruthy()
+  expect(await screen.findByText('The agent will be able to access the web.')).toBeTruthy()
   fireEvent.click(await screen.findByText('Allow and save'))
   await waitFor(() => expect(server.saveProjectSettings).toHaveBeenCalledWith({ data: { ...home.settings, web: true } }))
 })

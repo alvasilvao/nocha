@@ -73,7 +73,6 @@ export function NewProject({ folders, parent = 'Projects', agentIds, initial = '
           <div className="space-y-2 rounded-lg bg-muted p-3">
             <p>The agent can read this folder and its own DMs.</p>
             <label className="flex items-center gap-2"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} /> Allow web access</label>
-            {web && <p className="text-xs text-muted-foreground">A web page could trick the agent into sharing private project notes.</p>}
             <label className="flex items-center gap-2"><input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} /> Allow edits to project notes</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={write && remember} disabled={!write} onChange={(e) => setRemember(e.target.checked)} /> Remember decisions across chats</label>
             {write && remember && <p className="text-xs text-muted-foreground">The agent keeps confirmed decisions and preferences in a new, editable memory note.</p>}
