@@ -53,7 +53,7 @@ vi.doMock('@tanstack/react-router', () => ({
 export const enqueue = vi.fn()
 vi.doMock('#/lib/outbox', () => ({ enqueue, useOutboxEvents: () => {} }))
 
-export const toast = Object.assign(vi.fn(), { error: vi.fn() })
+export const toast = Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() })
 vi.doMock('sonner', () => ({ toast }))
 /** Presses the button of the last toast (Undo). */
 export const pressToast = () => toast.mock.lastCall![1].action.onClick()

@@ -2,6 +2,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Fragment, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { CardHead, CardsDone, CardsFoot, CardsPage } from '#/components/CardsPage'
+import { DiffBits } from '#/components/DiffBits'
 import { heldRow } from '#/components/RowMenu'
 import { NoteMenu, useAllNotes } from '#/components/note-actions'
 import { getNotesNews } from '#/functions/catch-up'
@@ -14,7 +15,6 @@ import { enqueue, queuedShown } from '#/lib/outbox'
 import { closeOverlay } from '#/lib/overlay'
 import { writerIcon, writerName } from '#/lib/writer'
 import { noteName } from '#/lib/post-title'
-import type { Bit } from '#/lib/note-diff'
 import { cn } from '#/lib/utils'
 
 // New in notes: notes someone else changed since I saw them (server/notes-new.server.ts), a card per
@@ -126,13 +126,13 @@ function RunCard({ card }: { card: NewRun }) {
                       {l.was && (
                         <del className="line-clamp-2 whitespace-pre-wrap text-muted-foreground line-through decoration-muted-foreground/50">
                           <span className="sr-only">Before: </span>
-                          <Bits bits={l.was} />
+                          <DiffBits bits={l.was} />
                         </del>
                       )}
                       {l.now && (
                         <span className="line-clamp-3 whitespace-pre-wrap">
                           {l.was && <span className="sr-only">Now: </span>}
-                          <Bits bits={l.now} />
+                          <DiffBits bits={l.now} />
                         </span>
                       )}
                     </li>
@@ -159,9 +159,6 @@ function RunCard({ card }: { card: NewRun }) {
     </div>
   )
 }
-
-/** A line, its changed words darker. */
-const Bits = ({ bits }: { bits: Bit[] }) => bits.map((b, i) => (b.hot ? <span key={i} className="rounded-sm bg-primary/15 text-foreground">{b.t}</span> : <Fragment key={i}>{b.t}</Fragment>))
 
 /** Others who changed it since I saw it: what the card shows is theirs too. */
 function alsoBy(n: NewRun['notes'][number], who: string) {

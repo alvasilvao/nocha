@@ -10,10 +10,12 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { dayNamed } from '#/lib/daily-name'
+import { dayLabel, ymd } from '#/lib/dates'
 import { quoteAttr } from '#/lib/quote'
 import type { NoteEditorHandle } from '#/components/NoteEditor'
 import { NoteLinkMenu } from '#/components/NoteLinkMenu'
 import { NoteText } from '#/components/NoteText'
+import { VersionDiff } from '#/components/VersionDiff'
 import { Button } from '#/components/ui/button'
 import { usePlaces } from '#/hooks/use-places'
 import { useOpenLink, useOpenNote } from '#/hooks/use-open-note'
@@ -119,6 +121,8 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const [conflict, setConflict] = useState<{ body: string; hash: string; at: number } | null>(() =>
     restored?.stale ? { body: note.body, hash: note.hash, at: note.at } : null,
   )
+  // My version as it's written on, while there are two: for the box to compare.
+  const [mine, setMine] = useState(restored?.body ?? '')
   const blocked = useRef(!!restored?.stale) // while a conflict is open, nothing saves
 
   const writeDraft = useCallback(
@@ -213,6 +217,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
   const onChange = useCallback(
     (t: string) => {
       text.current = t
+      if (blocked.current) setMine(t)
       writeDraft()
       setStatus('unsaved')
       clearTimeout(timer.current)
@@ -234,10 +239,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
 
   // A restored draft saves right away.
   useEffect(() => {
-    if (restored?.stale) {
-      report(note.id, 'draft', restored.clash)
-      toast('Unsaved changes restored: the note changed meanwhile', { icon: '📝' })
-    }
+    if (restored?.stale) report(note.id, 'draft', restored.clash)
     else if (restored) {
       setStatus('unsaved')
       toast('Unsaved changes restored', { icon: '📝' })
@@ -245,6 +247,34 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, [])
+
+  // Two versions to choose from: the box with them is at the note's top, which can be far off the screen
+  // (a day further up the Journal), so this says which note it is and goes there.
+  const choice = useRef<HTMLDivElement>(null)
+  const undecided = !!conflict
+  useEffect(() => {
+    if (undecided) setMine(text.current)
+  }, [undecided])
+  useEffect(() => {
+    if (!undecided) return
+    const id = `conflict:${note.id}`
+    const day = dayNamed(note.id)
+    const show = () => choice.current?.scrollIntoView({ block: 'start' })
+    toast(`“${day ? dayLabel(day, ymd(new Date())) : note.title}” has two versions`, {
+      id,
+      icon: '📝',
+      description: 'It changed somewhere else too. Until you choose one, what you write in it stays on this device.',
+      duration: Infinity,
+      action: {
+        label: 'Choose',
+        onClick: () => {
+          show()
+          setTimeout(show, 300) // the days on the way there get their true height
+        },
+      },
+    })
+    return () => void toast.dismiss(id)
+  }, [undecided, note.id, note.title])
 
   // Kept here while Nocha couldn't be reached: saved as soon as it answers again.
   useEffect(() => onReachable(() => void flush()), [flush])
@@ -303,7 +333,7 @@ export function useNoteSession(note: NoteDoc, { voice = true }: { voice?: boolea
 
   const openLink = useOpenLink(notes)
 
-  return { note, notes, tags, places, version, editor, voiceTarget, claimVoice, current, status, flush, onChange, conflict, resolveConflict, openLink, tidied, inUse }
+  return { note, notes, tags, places, version, editor, voiceTarget, claimVoice, current, status, flush, onChange, conflict, mine, choice, resolveConflict, openLink, tidied, inUse }
 }
 
 export type NoteSession = ReturnType<typeof useNoteSession>
@@ -318,10 +348,14 @@ export function NoteBody({ s, autoFocus, onEscape, reveal, plain, shortQuotes }:
   return (
     <>
       {s.conflict && (
-        <div className="mb-3 space-y-2 rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">
+        <div ref={s.choice} className="mb-3 scroll-mt-[calc(var(--pane-header)+3rem)] space-y-2 rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">
           <p className="font-medium">This note changed somewhere else while you were writing.</p>
-          <p className="text-muted-foreground">Your text is still here. The version in the file:</p>
-          <pre className="max-h-48 overflow-auto rounded bg-muted p-2 text-[13px] whitespace-pre-wrap">{s.conflict.body}</pre>
+          <p className="text-muted-foreground">Your text is still here, below. What differs:</p>
+          <VersionDiff mine={s.mine} file={s.conflict.body} />
+          <details>
+            <summary className="cursor-pointer text-muted-foreground">The whole version in the file</summary>
+            <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-[13px] whitespace-pre-wrap">{s.conflict.body}</pre>
+          </details>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="destructive" onClick={() => s.resolveConflict('mine')}>
               Keep mine
