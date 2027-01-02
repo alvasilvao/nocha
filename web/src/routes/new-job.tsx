@@ -2,6 +2,7 @@ import { DEFAULT_AGENT } from '#/lib/dm'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Check, ChevronRight, Loader2, MessageCircle, Plus, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { ConnectorChoice } from '#/components/ConnectorSettings'
 import { askNocha } from '#/components/threads/NewThread'
 import { IconTile } from '#/components/IconTile'
 import { PaneHeader } from '#/components/PaneHeader'
@@ -299,8 +300,8 @@ function Review({
         {form.custom ? (
           <>
             <OwnRules rules={{ ...form.custom.rules, web: form.web }} onChange={(r) => setForm({ ...form, web: r.web, custom: { ...form.custom!, rules: r } })} />
-            {form.web && (form.custom.rules.calendar || [...form.custom.rules.read, ...form.custom.rules.write].some((p) => p.startsWith('notes'))) && (
-              <p className="text-destructive">⚠️ Has the web together with your notes or calendar: a web page could trick it into sending them out</p>
+            {(form.web || !!form.custom.rules.connectors?.length) && (form.custom.rules.calendar || [...form.custom.rules.read, ...form.custom.rules.write].some((p) => p.startsWith('notes'))) && (
+              <p className="text-destructive">⚠️ Has {form.web ? 'the web' : 'a connector'} together with your notes or calendar: {form.web ? 'a web page' : 'text from there'} could trick it into sending them out</p>
             )}
           </>
         ) : (
@@ -376,11 +377,12 @@ function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) =>
       .filter((f) => f && !f.split('/').some((x) => x === '..' || x === '.'))
       .map((f) => (f === '*' ? 'notes' : `notes:${f}`)),
   ]
-  const update = (p: { web?: boolean; calendar?: boolean; read?: string; write?: string; commands?: string }) =>
+  const update = (p: { web?: boolean; calendar?: boolean; connectors?: string[]; read?: string; write?: string; commands?: string }) =>
     onChange({
       ...rules,
       web: p.web ?? rules.web,
       calendar: p.calendar ?? rules.calendar,
+      connectors: p.connectors ?? rules.connectors,
       read: places('job', p.read ?? read),
       write: places('job:data', p.write ?? write),
       commands: (p.commands ?? commands)
@@ -401,6 +403,7 @@ function OwnRules({ rules, onChange }: { rules: Limits; onChange: (r: Limits) =>
         <input type="checkbox" checked={rules.calendar === true} onChange={(e) => update({ calendar: e.target.checked })} />
         See today’s events on your calendar
       </label>
+      <ConnectorChoice chosen={rules.connectors ?? []} onChange={(connectors) => update({ connectors })} />
       <label className="block">
         <span className="text-xs text-muted-foreground">Notes folders it reads (by name, e.g. Projects, Topics; * for all of them; none: no notes)</span>
         <input value={read} onChange={(e) => (setRead(e.target.value), update({ read: e.target.value }))} placeholder="None" className={field} />

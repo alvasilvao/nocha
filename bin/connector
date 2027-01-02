@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Settings → Connectors: the MCP servers jobs may use (lib/connectors.py).
+
+    connector list                 what's set up
+    connector add < {"name", "url", "key"}     tries it and keeps it; the page keeps the key
+    connector refresh <id>         asks the server for its tools again
+    connector choose <id> < ["tool", …]        the tools jobs may use, and no others
+    connector remove <id>
+
+Prints JSON. A key comes on stdin, so it's in no list of processes. Exit 1 with a ✗ line on stderr when it can't.
+"""
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import connectors  # noqa: E402
+import jobs  # noqa: E402
+
+
+def shown(c):
+    """For the page: without the tools' schemas."""
+    return {**c, "keyName": connectors.key_name(c["id"]), "hasKey": bool(jobs.env_value(connectors.key_name(c["id"]))),
+            "tools": [{k: t[k] for k in ("name", "description", "readOnly", "on")} for t in c["tools"]]}
+
+
+def main(argv):
+    cmd, args = (argv[0] if argv else ""), argv[1:]
+    if cmd == "list" and not args:
+        out = [shown(c) for c in connectors.all_connectors()]
+    elif cmd == "add" and not args:
+        d = json.load(sys.stdin)
+        out = shown(connectors.add(str(d.get("name", "")), str(d.get("url", "")), str(d.get("key", ""))))
+    elif cmd == "refresh" and len(args) == 1:
+        out = shown(connectors.refresh(args[0]))
+    elif cmd == "choose" and len(args) == 1:
+        out = shown(connectors.choose(args[0], [str(t) for t in json.load(sys.stdin)]))
+    elif cmd == "remove" and len(args) == 1:
+        connectors.remove(args[0])
+        out = {"keyName": connectors.key_name(args[0])}
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (connectors.ConnectorError, OSError, ValueError) as e:
+        sys.exit(f"✗ {e}")

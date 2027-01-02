@@ -14,7 +14,8 @@ from nocha_home import BIN, daily_id, FOLDERS, JobError, NOTES, settings, toml_t
 # The vault's folders to warn me about when a job with the web gets one (risk; nocha.toml's `private` replaces them): my days,
 # their originals (Archive/), people, my DMs, and what jobs without the web posted, which quotes them.
 DEFAULT_PRIVATE = ["{daily}", "People", "{dms}", "Archive", "{jobs}"]
-RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list, "calendar": bool}
+RULE_KEYS = {"web": bool, "agents": bool, "shell": bool, "read": list, "write": list, "commands": list, "calendar": bool,
+             "connectors": list}
 
 
 @dataclasses.dataclass
@@ -26,12 +27,21 @@ class Rules:
     write: list = dataclasses.field(default_factory=list)
     commands: list = dataclasses.field(default_factory=list)
     calendar: bool = False      # today's events, titles and times, handed to the run
+    connectors: list = dataclasses.field(default_factory=list)  # their ids (lib/connectors.py)
+
+    @property
+    def outside(self):
+        """Whether it reaches past this computer: the web, or a connector. Either brings in other people's text, and
+        either can carry my notes out, so what's private is kept from both alike (lib/access.py, risk)."""
+        return self.web or bool(self.connectors)
 
 
 def rules_from(m, where, d, prefix=""):
     """Rules from a table (job.toml's [rules], limits.toml, or the Agents page's JSON), checked."""
     if not isinstance(m, dict) or set(m) - set(RULE_KEYS):
         raise JobError(f"{where}: it holds only {', '.join(RULE_KEYS)}")
+    if any(not isinstance(c, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", c) for c in m.get("connectors", []) or []):
+        raise JobError(f"{where}: {prefix}connectors are their ids, as Settings → Connectors shows them")
     for k, t in RULE_KEYS.items():
         if k in m and not isinstance(m[k], t) or (t is list and not all(isinstance(x, str) for x in m.get(k, []))):
             raise JobError(f"{where}: {prefix}{k} is {'true or false' if t is bool else 'a list of text'}")
@@ -72,6 +82,7 @@ def beyond(rules, lim):
         out.append("helper agents")
     if rules.calendar and not lim.calendar:
         out.append("your calendar")
+    out += [f"the connector {c}" for c in rules.connectors if c not in lim.connectors]
     if rules.shell and not lim.shell:
         out.append("any command")
     out += [f"reading {place_words(p)}" for p in rules.read if not covers(lim.read + lim.write, p)]
@@ -99,18 +110,24 @@ def private(places):
 def risk(rules):
     """What to think about before giving a job these rules, in a line; "" when nothing. Said, not refused:
     I decide what a job gets, and see this before it's made (access)."""
-    if not rules.web:
+    if not rules.outside:
         return ""
     named = ["all your notes"] if web_and_vault(rules) else list(dict.fromkeys(place_words(p).removeprefix("your notes in ") for p in private(rules.read + rules.write)))
     named += ["your calendar"] if rules.calendar else []
     if not named:
         return ""
-    return f"Has the web together with {' and '.join([', '.join(named[:-1])] * (len(named) > 1) + named[-1:])}: a web page could trick it into sending that out"
+    has = " and ".join((["the web"] if rules.web else []) + ([connector_words(rules.connectors)] if rules.connectors else []))
+    by = "a web page" if not rules.connectors else "text from there"
+    return f"Has {has} together with {' and '.join([', '.join(named[:-1])] * (len(named) > 1) + named[-1:])}: {by} could trick it into sending that out"
+
+
+def connector_words(ids):
+    return f"the connector{'s' if len(ids) > 1 else ''} {', '.join(ids)}"
 
 
 def web_and_vault(rules):
-    """Whether it has the web and reads or writes all the notes."""
-    return rules.web and any(_sub(p) == ("notes", "") for p in rules.read + rules.write)
+    """Whether it has the web (or a connector) and reads or writes all the notes."""
+    return rules.outside and any(_sub(p) == ("notes", "") for p in rules.read + rules.write)
 
 
 def widened(lim, rules):
@@ -118,6 +135,7 @@ def widened(lim, rules):
     out = Rules(**dataclasses.asdict(lim))
     out.web, out.agents, out.shell = lim.web or rules.web, lim.agents or rules.agents, lim.shell or rules.shell
     out.calendar = lim.calendar or rules.calendar
+    out.connectors += [c for c in rules.connectors if c not in out.connectors]
     out.read += [p for p in rules.read if not covers(out.read + out.write, p)]
     out.write += [p for p in rules.write if not covers(out.write, p)]
     if not out.shell:
@@ -132,7 +150,8 @@ def limits_toml(lim):
             "# you: on the Agents page, by asking Nocha in its DM, or by hand. A thread, a draft or a run never changes it.\n"
             f"web = {str(lim.web).lower()}\nagents = {str(lim.agents).lower()}\nshell = {str(lim.shell).lower()}\n"
             f"read = {lst(lim.read)}\nwrite = {lst(lim.write)}\ncommands = {lst(lim.commands)}\n"
-            + ("calendar = true\n" if lim.calendar else ""))
+            + ("calendar = true\n" if lim.calendar else "")
+            + (f"connectors = {lst(lim.connectors)}\n" if lim.connectors else ""))
 
 
 PRIVATE = [p for f in settings().get("private", DEFAULT_PRIVATE) if (p := with_folders(f).strip("/ "))]
@@ -176,6 +195,7 @@ def tool_rules(job):
         allow += ["WebSearch", "WebFetch"]
     if r.agents:
         allow += ["Agent"]
+    allow += [f"Connector({c})" for c in r.connectors]
     if r.read:
         allow += ["Glob", "Grep"]
     allow += [_rule("Read", place_path(job.dir, p)) for p in r.read]
@@ -221,7 +241,7 @@ def script_access(job):
         return [l.strip() for l in says.read_text().splitlines() if l.strip() and not l.startswith("#")]
     if not job.file("prepare"):
         return []
-    return ["Its own script runs first, and can open only the notes it may read" if job.rules.web
+    return ["Its own script runs first, and can open only the notes it may read" if job.rules.outside
             else "Its own script runs first, and may hand it any of your notes"]
 
 
@@ -238,6 +258,8 @@ def access_of(r):
     say("Can search and read the web" if r.web else "No web")
     if r.calendar:
         say("Sees today’s events on your calendar (titles and times)")
+    if r.connectors:
+        say(f"Can use {connector_words(r.connectors)} (what comes from there is other people’s text, and what it sends leaves this computer)")
     if r.shell:
         say("Can run any command (a command can read any file this account can, and reach the network)", wide=True)
     elif r.commands:

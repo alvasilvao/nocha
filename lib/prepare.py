@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a job's prepare script (bin/job-run and bin/job-prepare do, with its environment set).
 
-What it prints goes in the job's prompt, so for a job with the web it follows the same rule as the run
+What it prints goes in the job's prompt, so for a job with the web or a connector it follows the same rule as the run
 (lib/access.py): it can't open my notes, but in the folders the job's rules name. Hidden with them: every
 copy of their text (hidden). The OS holds it (lib/landlock.py); where that can't be done, it doesn't
 run. A job without the web isn't limited: its script may hand it any note.
@@ -35,7 +35,7 @@ def main(argv):
         sys.exit(__doc__.strip().splitlines()[-1].strip())
     try:
         job = settled.load_settled(argv[0])
-        if job.rules.web:
+        if job.rules.outside:
             landlock.hide(hidden(), access.run(job).read)
     except (jobs.JobError, landlock.Unavailable) as e:
         sys.exit(f"{argv[0]}: its script wasn't run: {e}")

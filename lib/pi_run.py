@@ -13,6 +13,7 @@ import shutil
 import runner
 import jobs
 import local_model
+import connectors
 
 HOSTS = {
     "openai-codex": ("chatgpt.com", "auth.openai.com"),
@@ -41,7 +42,7 @@ NEEDS_MODEL = "Choose a model in Settings → AI and review the models for your 
 def rules(perms, cwd):
     """Resolve path patterns and tool grants for lib/pi-rules.ts."""
     cwd = pathlib.Path(cwd).resolve()
-    out = {"write": [], "noRead": [], "noWrite": [], "commands": [], "web": False, "search": False, "agents": False}
+    out = {"write": [], "noRead": [], "noWrite": [], "commands": [], "web": False, "search": False, "agents": False, "connectors": []}
 
     def paths(rule):
         m = re.fullmatch(r"(Read|Edit|Write)\((.*)\)", rule.strip(), re.S)
@@ -69,6 +70,8 @@ def rules(perms, cwd):
             out["search"] = True
         elif rule == "Agent":
             out["agents"] = True
+        elif m := re.fullmatch(r"Connector\((.+)\)", rule):
+            out["connectors"].append(m.group(1))
     for rule in perms.get("deny", []):
         if p := paths(rule):
             out["noRead" if p[0] == "Read" else "noWrite"].append(p[1])
@@ -166,6 +169,7 @@ class Pi:
         tools += ["bash"] if r["commands"] else []
         tools += ["web_fetch"] if r["web"] else []
         tools += ["web_search"] if r["search"] and not self.native_search() else []
+        tools += [t["name"] for t in connectors.run_tools(r["connectors"])]  # the extension asks the proxy what they are
         extension = ["--extension", str(jobs.CODE / "lib" / "pi-rules.ts")]
         extra = instructions(cwd)
         if system:
@@ -186,6 +190,8 @@ class Pi:
         if ev.get("type") != "tool_execution_start":
             return []
         name, a = ev.get("toolName"), ev.get("args") or {}
+        if "__" in str(name):  # a connector's (connectors.run_tools)
+            return [f"🔌 {name.replace('__', ': ', 1).replace('_', ' ')}"]
         tool, inp = {
             "bash": ("Bash", {"command": a.get("command")}),
             "read": ("Read", {"file_path": a.get("path", "")}),

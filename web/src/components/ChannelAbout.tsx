@@ -212,6 +212,7 @@ function Rules({ r }: { r: RuleSummary }) {
         {r.anyCommand ? 'any command' : r.commands.length ? r.commands.map((c) => <code key={c} className="mr-2">{c}</code>) : 'no commands'}
       </Row>
       {r.calendar && <Row k="Calendar">today’s events, titles and times</Row>}
+      {!!r.connectors?.length && <Row k="Uses">{r.connectors.join(', ')}</Row>}
       {r.agents && <Row k="Helpers">may start helper agents</Row>}
     </dl>
   )

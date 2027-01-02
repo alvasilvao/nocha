@@ -66,18 +66,23 @@ class Access:
     keep: list                       # what stays read-only inside those (the vault's own rules)
     limits: permissions.Rules | None = None  # a DM's or mention's: which of the vault's commands it may run
     chosen: bool = False             # I gave it both the web and all the notes
+    connectors: bool = False         # it has a connector, which is as open as the web (permissions.Rules.outside)
     by_vault: bool = False           # a job's thread that follows the vault's own rules, not only these places
 
     def __post_init__(self):
         vault = jobs.NOTES.resolve()
         whole = self.all_notes or any(pathlib.Path(p).resolve() == vault for p in (*self.read, *self.write))
-        if self.web and whole and not self.chosen:
-            raise jobs.JobError("the web and all the notes together, which nobody chose (lib/access.py)")
+        if self.outside and whole and not self.chosen:
+            raise jobs.JobError("the web (or a connector) and all the notes together, which nobody chose (lib/access.py)")
+
+    @property
+    def outside(self):
+        return self.web or self.connectors
 
     @property
     def hides(self):
-        """Whether what quotes my notes must be kept from it: it has the web, and doesn't see them all."""
-        return self.web and not self.all_notes
+        """Whether what quotes my notes must be kept from it: it has the web or a connector, and doesn't see them all."""
+        return self.outside and not self.all_notes
 
 
 def vault_places(vault):
@@ -115,30 +120,30 @@ def run(job):
     write, read = _named(job)
     places = write + read
     whole = any(p.resolve() == jobs.NOTES.resolve() for p in places)
-    return Access(job.rules.web, whole, places, write, [], chosen=whole)
+    return Access(job.rules.web, whole, places, write, [], chosen=whole, connectors=bool(job.rules.connectors))
 
 
 def thread(job):
-    """An answer in a job's thread: the whole vault by its own rules, but not for a job with the web, whose
-    conversation holds what pages said. That one reads only the notes its job may, and writes only its
+    """An answer in a job's thread: the whole vault by its own rules, but not for a job with the web or a connector, whose
+    conversation holds what pages (or a server) said. That one reads only the notes its job may, and writes only its
     job's places that the vault's rules don't keep from conversations. Nor for a project agent's (dm =
     "folders"): without the web it has its job's places and those of its agent's DM."""
     try:
         agent = agents.load_agent(job.agent)
     except jobs.JobError:
         agent = None  # it may be a project's: only the job's own places
-    if not job.rules.web and agent and agent.dm != "folders":
+    if not job.rules.outside and agent and agent.dm != "folders":
         write, keep = vault_places(jobs.NOTES)
         return Access(False, True, [pathlib.Path(jobs.NOTES)], write, keep, by_vault=True)
     permissions.make_home_notes(job)  # Landlock grants only what exists; refuses one that's a link
     own, read = _named(job)
-    if not job.rules.web and agent:
+    if not job.rules.outside and agent:
         its = dm(agent)
         own = list(dict.fromkeys([*own, *its.write]))
         read = [p for p in dict.fromkeys([*read, *its.read]) if p not in own]
     write, keep = _within(own)
     whole = any(p.resolve() == jobs.NOTES.resolve() for p in own + read)
-    return Access(job.rules.web, whole, own + read, write, keep, chosen=whole)
+    return Access(job.rules.web, whole, own + read, write, keep, chosen=whole, connectors=bool(job.rules.connectors))
 
 
 def dm_choice(agent, lim):

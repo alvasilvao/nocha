@@ -2,6 +2,7 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { askConfirm } from '#/components/Ask'
+import { ConnectorChoice } from '#/components/ConnectorSettings'
 import { ModelSelect } from '#/components/ModelSelect'
 import { useChange } from '#/components/agents/use-change'
 import { Button } from '#/components/ui/button'
@@ -167,6 +168,7 @@ export function AgentForm({ agent, onDone }: { agent?: AgentCard; onDone: () => 
           <input type="checkbox" checked={!!lim.calendar} onChange={(e) => setLim({ ...lim, calendar: e.target.checked })} className="mt-1" />
           <span>See today’s calendar events (a job with the web still can’t)</span>
         </label>
+        <ConnectorChoice chosen={lim.connectors ?? []} onChange={(connectors) => setLim({ ...lim, connectors })} />
         <label className="block">
           <span className="text-xs text-muted-foreground">Commands its jobs may run (Nocha’s tools or programs, e.g. video-search, cargo)</span>
           <input value={commands} onChange={(e) => setCommands(e.target.value)} placeholder="None" className={input} disabled={lim.shell} />

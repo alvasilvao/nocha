@@ -61,7 +61,8 @@ def custom_rules(text):
     lst = lambda xs: "[" + ", ".join(jobs.toml_text(x) for x in xs) + "]"  # noqa: E731
     return (f"[rules]\nweb = {str(r.web).lower()}\nagents = {str(r.agents).lower()}\nshell = {str(r.shell).lower()}\n"
             f"read = {lst(read)}\nwrite = {lst(write)}\ncommands = {lst(r.commands)}\n"
-            + ("calendar = true\n" if r.calendar else ""))
+            + ("calendar = true\n" if r.calendar else "")
+            + (f"connectors = {lst(r.connectors)}\n" if r.connectors else ""))
 
 
 def has_template(folder, template):

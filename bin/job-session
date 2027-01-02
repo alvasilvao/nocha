@@ -27,6 +27,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import access  # noqa: E402
+import connectors  # noqa: E402
 import runner  # noqa: E402
 import daily  # noqa: E402
 import limits  # noqa: E402
@@ -137,6 +138,9 @@ def main():
     spec = load_settled(job)
     if not spec.model:
         sys.exit(pi_run.NEEDS_MODEL)
+    if gone := connectors.missing(spec.rules.connectors):  # not without it, quietly
+        sys.exit(f"✗ It uses {permissions.connector_words(gone)}, which isn't set up: add it in Settings → Connectors, "
+                 "or take it out of `connectors` in the job's job.toml.")
     job_dir = spec.dir
     prompt = prompt_file.read_text()
     prompt_file.unlink(missing_ok=True)

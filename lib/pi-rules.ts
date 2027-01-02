@@ -18,12 +18,13 @@ type Rules = {
   search: boolean; // with the provider's own search (pi_run.py's NATIVE_SEARCH)
   closed: string;
   child: string[];
+  connectors?: string[];
 };
 
 const PART = 50_000; // characters of a page at a time
 const PARSE_MS = 10_000; // most pages take well under a second
 
-export default function (pi: ExtensionAPI) {
+export default async function (pi: ExtensionAPI) {
   const rules: Rules | null = JSON.parse(process.env.NOCHA_PI_RULES || "null");
   // Each command is confined more tightly than pi, away from its sign-in (lib/runner.py, command_box).
   const commands: { box: string[]; tmp: string } | null = JSON.parse(process.env.NOCHA_PI_COMMANDS || "null");
@@ -152,6 +153,22 @@ export default function (pi: ExtensionAPI) {
     },
   });
 
+  // Connectors' tools, the same way: the proxy says which this run has, and calls them (lib/connectors.py).
+  if (rules?.connectors?.length) {
+    const { tools = [] } = await connectors({ list: true });
+    for (const t of tools)
+      pi.registerTool({
+        name: t.name,
+        label: t.name,
+        description: t.description,
+        parameters: Type.Unsafe<Record<string, unknown>>(t.schema),
+        async execute(_id, params, signal) {
+          const { text = "" } = await connectors({ tool: t.name, args: params }, signal);
+          return { content: [{ type: "text", text }], details: {} };
+        },
+      });
+  }
+
   pi.registerTool({
     name: "web_fetch",
     label: "Fetch a page",
@@ -180,6 +197,25 @@ export default function (pi: ExtensionAPI) {
       return { content: [{ type: "text", text: (text.slice(from, end) || "Nothing to read there.") + more }], details: {} };
     },
   });
+}
+
+type Tool = { name: string; description: string; schema: object };
+
+/** Asks the run's proxy, which answers this address itself. */
+async function connectors(ask: object, signal?: AbortSignal): Promise<{ tools?: Tool[]; text?: string }> {
+  const body = await new Promise<string>((done, fail) => {
+    const run = execFile(
+      "curl",
+      ["-sS", "--fail-with-body", "--max-time", "150", "--data-binary", "@-", "http://connectors.nocha.internal/"],
+      { maxBuffer: 20_000_000, signal },
+      (err, stdout, stderr) => (err ? fail(new Error(stdout || stderr || err.message)) : done(stdout)),
+    );
+    run.stdin?.on("error", () => {}); // refused before it was all sent
+    run.stdin?.end(JSON.stringify(ask));
+  });
+  const got = JSON.parse(body) as { tools?: Tool[]; text?: string; error?: string };
+  if (got.error) throw new Error(`The connector didn't do it: ${got.error}`);
+  return got;
 }
 
 /** What curl gave, as text: a web page as markdown, any other text as it is. */

@@ -28,6 +28,8 @@ export type RuleSummary = {
   anyCommand?: boolean
   /** Given today's calendar events (calendar = true). */
   calendar?: boolean
+  /** Services it may use (connectors = […]). */
+  connectors?: string[]
   reads: string[]
   writes: string[]
   /** What the deny rules keep from writes, inside what writes allows. */
@@ -121,6 +123,7 @@ function describeJobRules(r: JobRules): RuleSummary {
     agents: r.agents,
     anyCommand: r.shell,
     calendar: r.calendar,
+    connectors: r.connectors,
     reads: r.read.map(placeWords),
     writes: r.write.map(placeWords),
     except: [],

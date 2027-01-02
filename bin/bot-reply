@@ -415,7 +415,7 @@ def main():
         rules = runner.run_rules(job_dir, writable=editable + extra + work + ([] if may.by_vault else may.write), vault=NOTES, seen=seen_files,
                                  only=None if may.by_vault else may.read)
         parts = answer_parts(spec, editable, scripts, commands=commands_text(rules),
-                             notes=NOTES_TEXT if may.by_vault else own_notes_text(may.read, may.write, may.web),
+                             notes=NOTES_TEXT if may.by_vault else own_notes_text(may.read, may.write, may.web, may.connectors),
                              script=gather_plan.thread_text(this))
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
     system = notes_instructions(vault=not agent and may.by_vault, dm=may if agent else None)

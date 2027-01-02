@@ -28,7 +28,8 @@ calendar = false                       # today's events (titles and times); with
 - Anything not listed is refused. A refusal is never turned into a question that nobody is there to answer.
 - A page it fetches comes as markdown (`lib/page-text.mjs`): the article, or all but the menus when the page is a list.
   A long one comes in parts, and the agent is told so. PDFs and other files aren't read.
-- No extensions, plugins, skills or tools of your own reach a job: a run loads only Nocha's, and gets its rules from
+- `connectors = ["github"]` gives it the tools you ticked of a service in Settings → Connectors ([below](#connectors)).
+- No extensions, plugins, skills or other tools of your own reach a job: a run loads only Nocha's, and gets its rules from
   Nocha, not from a folder.
 
 ## Two locks, not one
@@ -151,6 +152,20 @@ What you didn't choose never has both. To avoid it, use two jobs ([writing a job
   works in is always readable to it.
 - What could quote your other notes is kept from it too: the text of its jobs' posts when the job has no
   web (`dm.server.ts`), and an answer of an agent you mentioned there (`seen_history`).
+
+## Connectors
+
+A connector is a service's MCP server (`lib/connectors.py`). A run never connects to it: it asks its proxy, and Nocha, outside
+the run, makes the call.
+
+- **The key never enters the run.** It's with Nocha's other keys, and sent only to the address you gave: no redirect is followed.
+- **Only what you gave**: the connectors the job's rules name, within its agent's limits, and of those the tools you ticked. At
+  most 100 calls a run. Nothing asks you before a call, so tick a tool that changes things only if a job may use it unattended.
+- **A tool stays as it was when you added it**: its description is read again only when you press Read again.
+- **It counts as the web for your notes**: it brings in other people's text, and can carry yours out, even with `web = false`. So
+  the same warning with private notes, the same narrower view in the job's threads, and its `prepare` opens only the
+  notes the job may read.
+- **Only jobs have them**, in their runs and their threads: not DMs, nor an agent you mention.
 
 ## Thread replies and conversations
 

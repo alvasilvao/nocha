@@ -2,6 +2,7 @@ import { Link, createFileRoute, notFound, useRouter, useLoaderData } from '@tans
 import { Lightbulb, Settings } from 'lucide-react'
 import { AiSettings } from '#/components/AiSettings'
 import { CalendarSettings } from '#/components/CalendarSettings'
+import { ConnectorSettings } from '#/components/ConnectorSettings'
 import { Housekeeping } from '#/components/Housekeeping'
 import { Confinement, NotesSetup } from '#/components/NotesSetup'
 import { WantEnd } from '#/components/LookAround'
@@ -111,6 +112,15 @@ function SettingsPage() {
               <WantEnd step="calendar" />
             </>
           )}
+        </Section>
+
+        <Section
+          id="connectors"
+          title="Connectors"
+          about="Services your jobs can use, such as GitHub, through their MCP server. A job uses only the ones you give it: when you make it, or by asking Nocha."
+          className={shows('connectors')}
+        >
+          {section === 'connectors' && <ConnectorSettings />}
         </Section>
 
         <PhoneSettings open={section === 'phone'} className={shows('phone')} />

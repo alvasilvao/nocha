@@ -77,17 +77,24 @@ write = ["job:data"]              # places it may write: the only ones, enforced
 commands = ["video-search"]       # with shell = false: a tool in the code's bin/, or a program on PATH
 # calendar = true                 # it's given today's events (Settings → Calendar), titles and times;
                                   # with web = true, a page could send it out
+# connectors = ["github"]         # services it may use, by their id in Settings → Connectors
 ```
 
 **Places** are `job` (its folder), `job:<folder>` (e.g. `job:data`), `notes` (the whole vault) and
 `notes:<folder>` (e.g. `notes:Study`; `notes:{daily}` is your daily notes' folder, whatever nocha.toml's
 `[folders]` calls it). `read` and `write` take a list of places.
 
-**What "enforced" means:** a run gets these rules and nothing else, with no connectors and no
+**What "enforced" means:** a run gets these rules and nothing else, and no
 questions asked. The run is also confined by the operating system (Landlock): it may write only its
 `write` places and Pi's own folder, and a shell command can't write anywhere else either
 ([What a job can do](what-a-job-can-do.md)). Check what a job may
 do with `bin/nocha exec bin/job-config <name>`, or open the ⓘ in its channel in Nocha.
+
+**Connectors** are services with an MCP server, such as GitHub. Add one in Settings → Connectors: its address, a key if it
+needs one, and the tools jobs may use (those it says only read are ticked to start with). Then give it to a job: Ask Nocha for a
+job that uses it, tick it in New job, or write `connectors` in `job.toml` (its agent's limits need it too). Only
+servers reached at an address work, and not ones that want a sign-in page (OAuth). A job whose connector was removed doesn't run,
+and says why in ~alerts. [How they're held](what-a-job-can-do.md#connectors).
 
 <a id="running-a-job-on-pi"></a>
 

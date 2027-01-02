@@ -193,7 +193,7 @@ def run_rules(job_dir, writable=None, vault=None, also=(), may=None, seen=(), on
     if vault is not None:
         v_allow, v_deny = jobs.conversation_rules()
         if job is not None:
-            v_allow = [] if job.rules.web or only is not None else [r for r in v_allow if r.split("(", 1)[0] not in WEB_TOOLS]
+            v_allow = [] if job.rules.outside or only is not None else [r for r in v_allow if r.split("(", 1)[0] not in WEB_TOOLS]
         allow += [anchored(r, vault) for r in v_allow] + [f"Read(/{pathlib.Path(p).resolve()}/**)" for p in only or ()]
         deny += [anchored(r, vault) for r in v_deny]
     for p in also:
@@ -517,13 +517,16 @@ def run(prompt, cwd, transcript, *, pi, rules=None, system="", resume=None, on_s
                            "ptrace_scope is 2 or more) a command could change the mode or times of any file you own, "
                            "even the AI sign-in, outside its confinement. Set /proc/sys/kernel/yama/ptrace_scope to "
                            "0 or 1, run Nocha in Docker, or give the job no commands (docs/what-a-job-can-do.md)")
+    import connectors
+
+    asks = pi_run.rules(rules, cwd)["connectors"]
     searches = None
     if web and not pi.native_search():
         import websearch
 
         searches = websearch.Searches()
     proxy = netproxy.Proxy(web, service=pi.hosts(), search=searches,
-                           model=pi.server())
+                           model=pi.server(), connectors=connectors.Connectors(asks) if asks else None)
     port = proxy.start()
     env.update(proxy.env(port))
     for k in ("NO_PROXY", "no_proxy"):

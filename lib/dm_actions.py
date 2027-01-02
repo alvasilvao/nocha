@@ -15,6 +15,7 @@ import time
 import unicodedata
 
 import agents
+import connectors
 import gallery
 import jobs
 import permissions
@@ -22,7 +23,7 @@ import scheduler
 
 BLOCK = re.compile(r"^[ \t]*```nocha[ \t]*\n(.*?)^[ \t]*```[ \t]*$\n?", re.M | re.S)
 MAX_ACTIONS = 20
-ACCESS = {"web": bool, "agents": bool, "calendar": bool, "read": list, "write": list, "commands": list}
+ACCESS = {"web": bool, "agents": bool, "calendar": bool, "connectors": list, "read": list, "write": list, "commands": list}
 # Each action: the fields it needs, and those it may have.
 ACTIONS = {
     "new-agent": ({"label"}, {"icon", "about", "soul", "access"}),
@@ -172,11 +173,13 @@ def _rules(access, own, had=None):
     for c in commands:
         if not permissions.command_covered(allowed, c):
             raise Refused(f"the command `{c}` can only be given on the Agents page")
+    if gone := connectors.missing(access.get("connectors", [])):
+        raise Refused(f"there's no connector {', '.join(map(str, gone))}: I add them in Settings → Connectors")
     write = list(dict.fromkeys(map(_place, access.get("write", []))))
     read = list(dict.fromkeys(map(_place, access.get("read", []))))
     read += [p for p in write if not permissions.covers(read, p)]  # what it writes, it reads
     return permissions.rules_from({
-        "web": access.get("web", False), "agents": access.get("agents", False), "calendar": access.get("calendar", False),
+        "web": access.get("web", False), "agents": access.get("agents", False), "calendar": access.get("calendar", False), "connectors": access.get("connectors", []),
         "read": ["job", *read], "write": [own, *write], "commands": commands}, "access", jobs.JOBS)
 
 
@@ -330,6 +333,21 @@ def _access_line(rules):
     return "; ".join(x["text"] for x in permissions.access_of(rules))
 
 
+def connectors_text():
+    """The connectors a job can be given, and what each can do. Their own words are left out of this prompt: only names."""
+    try:
+        found = connectors.all_connectors()
+    except connectors.ConnectorError:
+        found = []
+    if not found:
+        return ("`access` may also have connectors (services such as GitHub, by MCP), but none is set up: when a job needs one, say that I "
+                "can add it in Settings → Connectors.")
+    lines = [f"  - `{c['id']}` ({c['name']}): {', '.join(t['name'] for t in c['tools'] if t['on'])[:1500] or 'no tools ticked'}" for c in found]
+    return ("`access` also takes connectors, a list of these ids: services its jobs can use, each with the tools I ticked in Settings → "
+            "Connectors. Only jobs have them: you can't use them in this DM. Give one when the work needs that service, and name it in the "
+            "job's prompt. With private notes it's a risk like the web's, marked the same.\n" + "\n".join(lines))
+
+
 def actions_text():
     """For {{EDITABLE}} in lib/dm-prompt.md, in the default agent's DM: the agents, and how to ask for changes."""
     lines = ["You run this Nocha: when I ask, you make, change, move, pause and delete its agents and jobs yourself. "
@@ -389,6 +407,7 @@ def actions_text():
         "includes read; one that isn't there is made), commands (only "
         f"{', '.join(f'`{c}`' for c in agents.ASSISTANT_LIMITS['commands'])}; others, or a shell, I give on the Agents page). Give the "
         "access the work needs and no more. The web with my private notes is allowed: it's marked with a warning.",
+        connectors_text(),
         "Templates: " + ", ".join(f"`{t}`" for t in gallery.templates() if t != "study") + ". Use one only when it fits.",
         "The block is taken out of your answer and carried out after it, and what was made, or refused and why, is added under it: "
         "say in a line or two what you're setting up, not that it's done, and don't show me the block. Only for what I ask in "

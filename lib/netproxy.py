@@ -14,6 +14,9 @@ A pi run whose provider has no web search asks SEARCH_HOST here, and this proces
 
 A pi run on a server of your own asks MODEL_HOST the same way (lib/local_model.py): chat requests only.
 
+A run with connectors asks CONNECTORS_HOST the same way (lib/connectors.py), with the web or without it: this process
+calls the server, so its key never enters the run either.
+
 The name is looked up here and the connection made to the address that was checked, so a name that
 changes its answer (DNS rebinding) can't slip a local address in. What it refused is kept (refused),
 so a run's log can say why a page didn't load.
@@ -28,6 +31,8 @@ PORTS = tuple(int(p) for p in os.environ.get("NOCHA_RUN_PORTS", "80,443").split(
 HEAD_MAX = 64 * 1024
 SEARCH_HOST = "search.nocha.internal"  # not a real name: answered here, never looked up
 MODEL_HOST = "model.nocha.internal"  # nor this
+CONNECTORS_HOST = "connectors.nocha.internal"  # nor this
+CONNECTORS_MAX = 1024 * 1024  # a call, with what it sends
 MODEL_PATH = "/v1/chat/completions"
 MODEL_MAX = 64 * 1024 * 1024  # a request: the whole conversation
 
@@ -65,10 +70,11 @@ class Refused(Exception):
 class Proxy:
     """Proxy(web).start() → its port on 127.0.0.1; close() when the run is over."""
 
-    def __init__(self, web, resolve=socket.getaddrinfo, service=(), search=None, model=None):
+    def __init__(self, web, resolve=socket.getaddrinfo, service=(), search=None, model=None, connectors=None):
         self.web = web
         self.search = search  # query → text, for SEARCH_HOST; None: no searching here
         self.model = model  # (socket, request body) → answers it, for MODEL_HOST; None: no server of your own
+        self.connectors = connectors  # what's asked → its answer, for CONNECTORS_HOST; None: this run has none
         self.service = service
         self.resolve = resolve
         self.refused = []  # "host:port: why", in order, without repeats
@@ -158,6 +164,8 @@ class Proxy:
                 host, port = split_host(hostport, 80)
                 if self.web and self.search and host.lower() == SEARCH_HOST:
                     return self._search(c, lines, rest)
+                if self.connectors and host.lower() == CONNECTORS_HOST:
+                    return self._connector(c, lines, rest)
                 if self.model and host.lower() == MODEL_HOST:
                     return self._model(c, [f"{method} /{path} {version}", *lines[1:]], rest)
                 up = self._open(c, host, port)
@@ -186,6 +194,17 @@ class Proxy:
             return self._answer(c, 400, "a search is a POST with a query")
         try:
             out = {"text": self.search(str(json.loads(body)["query"]))}
+        except Exception as e:  # the model is told, and goes on without
+            out = {"error": str(e)}
+        self._answer(c, 200, json.dumps(out))
+
+    def _connector(self, c, lines, body):
+        """POST what's asked (connectors.Connectors) → its answer, or {"error"}."""
+        body = read_body(c, lines, body, CONNECTORS_MAX)
+        if body is None:
+            return self._answer(c, 400, "a call is a POST with what it asks, 1 MB at most")
+        try:
+            out = self.connectors(json.loads(body))
         except Exception as e:  # the model is told, and goes on without
             out = {"error": str(e)}
         self._answer(c, 200, json.dumps(out))

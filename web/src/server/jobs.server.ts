@@ -12,6 +12,7 @@ export type JobRules = {
   write: string[]
   commands: string[]
   calendar?: boolean
+  connectors?: string[]
 }
 
 export type JobInfo = {
