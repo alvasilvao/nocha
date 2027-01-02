@@ -79,8 +79,10 @@ import nocha_client  # noqa: E402
 import pi_run  # noqa: E402
 import jobs  # noqa: E402
 import agents  # noqa: E402
+import gather_plan  # noqa: E402
 import permissions  # noqa: E402
 from dm_actions import Refused, do_actions, project_proposal, take_actions  # noqa: E402
+from scheduler import BadSchedule  # noqa: E402
 from reply_changes import set_times, settle, snapshot, take_times  # noqa: E402
 from reply_prompt import (  # noqa: E402
     AGENT, answer_parts, commands_text, continued_prompt, dm_agent, mention_prompt, NOTES, notes_instructions,
@@ -202,7 +204,7 @@ def other_jobs_files(own):
     """For the default agent's DM: every other job's prompt and instructions, only to read (it changes them by
     asking: dm_actions)."""
     return [f for d in sorted(jobs.JOBS.iterdir()) if jobs.is_job(d) and d.name not in own
-            for f in (d / "prompt.md", d / "instructions.md") if f.is_file() and not f.is_symlink()] if jobs.JOBS.is_dir() else []
+            for f in (d / "prompt.md", d / "instructions.md", d / jobs.GATHER) if f.is_file() and not f.is_symlink()] if jobs.JOBS.is_dir() else []
 
 
 def dm_access(spec):
@@ -398,6 +400,7 @@ def main():
         dm_files = [f for *_, editable, _w in dm_jobs for f in editable]
         if dm_agent(spec) == agents.DEFAULT_AGENT:
             seen_files += other_jobs_files({name for name, *_ in dm_jobs})
+            seen_files += [d / jobs.GATHER for _, d, *_ in dm_jobs if (d / jobs.GATHER).is_file() and not (d / jobs.GATHER).is_symlink()]
         rules = runner.run_rules(job_dir, also=dm_files, may=may, seen=seen_files)
         parts = answer_parts(spec, dm_jobs=dm_jobs, may=may, commands=commands_text(rules))
         run_state["dm"] = [(name, d, editable, w, snapshot(d, w, editable)) for name, d, editable, w in dm_jobs]
@@ -412,7 +415,8 @@ def main():
         rules = runner.run_rules(job_dir, writable=editable + extra + work + ([] if may.by_vault else may.write), vault=NOTES, seen=seen_files,
                                  only=None if may.by_vault else may.read)
         parts = answer_parts(spec, editable, scripts, commands=commands_text(rules),
-                             notes=NOTES_TEXT if may.by_vault else own_notes_text(may.read, may.write, may.web))
+                             notes=NOTES_TEXT if may.by_vault else own_notes_text(may.read, may.write, may.web),
+                             script=gather_plan.thread_text(this))
         run_state.update(editable=editable, work=work, scripts=scripts, before=snapshot(job_dir, work))
     system = notes_instructions(vault=not agent and may.by_vault, dm=may if agent else None)
     # What this conversation has been told, to tell it only what changed. Gone while it's answered: after
@@ -449,7 +453,8 @@ def main():
     report = settle_once()
     if ok and answer:
         changed = False
-        proposal = None
+        proposal = plan = None
+        review = ""
         if runner.is_session_id(sid) and not mention:
             latest.write_text(sid)
             kept.write_text(json.dumps({"session": sid, "compactions": squeezed,
@@ -462,18 +467,34 @@ def main():
             for f in dm_locks.values():  # its own jobs' changes are checked: bin/agent takes the lock itself
                 f.close()
             try:
-                proposal = project_proposal(actions)
-                if proposal is None:
+                plan = gather_plan.take(actions)
+                if plan:
+                    review = gather_plan.review(plan)
+                    answer = answer or "Here's what I'd set up."
+                elif (proposal := project_proposal(actions)) is None:
                     done = do_actions(actions, thread_id)
                     changed = bool(done)
                     report += done + set_times(asked, thread_id)
                 else:
                     answer = answer or "Here’s the proposed project."
-            except Refused as e:
-                report.append(str(e))
+            except (Refused, jobs.JobError, BadSchedule) as e:
+                plan = None
+                report.append(f"↩️ {e}.")
             answer = answer or "✅"  # only its requests: the report is the answer
+        elif not agent:  # a job's thread: a script for it, only proposed
+            answer, actions = take_actions(answer)
+            if actions:
+                try:
+                    plan = gather_plan.take(actions, job)
+                    if plan is None:
+                        raise Refused("From here only a script for this job can be proposed")
+                    review = gather_plan.review(plan)
+                except (Refused, jobs.JobError, BadSchedule) as e:
+                    plan = None
+                    report.append(f"↩️ {e}.")
+                answer = answer or ("Here's the script." if plan else "I couldn't propose it.")
         answer, sign = signal_of(answer)
-        if proposal:
+        if proposal or plan:
             sign = "needs-me"
         # Done, with nothing to say: ✅ on my message is the answer (no post, no push). With a change to
         # show, or if Nocha didn't get it, it's posted as any answer.
@@ -481,13 +502,15 @@ def main():
             meta = {"replyTo": reply_id}
             if proposal:
                 meta["projectProposal"] = proposal
+            if plan:
+                meta["scriptPlan"] = plan
             if sid:
                 meta["claudeSession"] = sid
             if sign == "needs-me":
                 meta["needsMe"] = True
             if may.web:  # its pictures and links load by themselves
                 meta["web"] = True
-            post(spec, with_report(answer, report), meta)
+            post(spec, with_report(answer, report) + (review if plan else ""), meta)
             status(reply_id, "done", agents_changed=changed)
         spec_file.unlink(missing_ok=True)
         print(f"answered: {len(answer)} chars", flush=True)

@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""My yes to a job's script that an agent proposed (lib/gather_plan.py). Nocha runs it when I confirm the plan.
+
+    job-gather accept --plan JSON --shown TEXT --from WHO     makes what the message shows, tries the script, says how it went
+"""
+import json
+import pathlib
+import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+import gather_plan  # noqa: E402
+import jobs  # noqa: E402
+import scheduler  # noqa: E402
+
+
+def main(argv):
+    opts = dict(zip(argv[1::2], argv[2::2]))
+    if argv[:1] != ["accept"] or set(opts) != {"--plan", "--shown", "--from"} or len(argv) != 7:
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        print(gather_plan.accept(json.loads(opts["--plan"]), opts["--shown"], opts["--from"]))
+        return 0
+    except (gather_plan.Refused, gather_plan.gather.Failed, jobs.JobError, scheduler.BadSchedule, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        print(f"✗ {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -12,6 +12,8 @@
 #   data/                   job state and results (committed by the nightly backup)
 #   prepare                 optional, executable: runs first; its output fills {{CONTEXT}}. Exit 10 means
 #                           "nothing to do today": the run is skipped (no model call, no failure)
+#   gather.py               optional, instead of prepare: a script an agent wrote and I approved. Run confined
+#                           (lib/gather.py); its output fills {{CONTEXT}}, or goes at the end. Exit 10 as prepare's
 #   after                   optional, executable: runs with the result file once the run has saved it
 #
 # Placeholders in prompt.md:
@@ -66,6 +68,20 @@ if [[ -n "$PREPARE" && -x "$PREPARE" ]]; then
   fi
   (( rc == 0 )) || { echo "$(date -Is) FAILED $JOB: prepare exited $rc" >> "$LOG"; echo "prepare failed ($rc)" >&2; exit 1; }
 fi
+GATHERED=""
+if [[ -e "$JOB_DIR/gather.py" ]]; then
+  set +e
+  python3 "$ROOT/lib/gather.py" run "$JOB" > "$context_file"
+  rc=$?
+  set -e
+  if (( rc == 10 )); then
+    echo "$(date -Is) skip $JOB: gather.py says nothing to do" >> "$LOG"
+    echo "Nothing to do today ($JOB/gather.py)."
+    exit 0
+  fi
+  (( rc == 0 )) || { echo "$(date -Is) FAILED $JOB: gather.py" >> "$LOG"; exit 1; }
+  GATHERED=1
+fi
 # The job's own standing instructions (instructions.md): at {{INSTRUCTIONS}}, or at the end.
 "$ROOT/bin/job-config" "$JOB" --instructions > "$instructions_file"
 # Today's events, only for a job with `calendar = true`: at {{CALENDAR}}, or at the end.
@@ -85,6 +101,10 @@ sed -e "s/{{DATE}}/$(date +%F)/g" \
     -e "/^{{INSTRUCTIONS}}\$/{r $instructions_file" -e "d}" \
     -e "/^{{FORMAT}}\$/{r $ROOT/lib/job-format.md" -e "d}" \
     "$PROMPT" > "$prompt_file"
+if [[ -n "$GATHERED" ]] && ! grep -q '^{{CONTEXT}}$' "$PROMPT"; then
+  printf '\n' >> "$prompt_file"
+  cat "$context_file" >> "$prompt_file"
+fi
 # Added after sed: a title is other people's text, and never part of a sed script.
 if grep -q '^{{CALENDAR}}$' "$prompt_file"; then
   whole=$(<"$prompt_file")
@@ -103,4 +123,9 @@ short=$("$ROOT/bin/job-config" "$JOB" --window 2>/dev/null) || short="$JOB"
 label="$short $(date '+%a %-d %H:%M')"
 
 echo "$(date -Is) start $JOB: $label" >> "$LOG"
-exec "$ROOT/bin/job-session" "$JOB" "$label" "$prompt_file"
+[[ -n "$GATHERED" ]] || exec "$ROOT/bin/job-session" "$JOB" "$label" "$prompt_file"
+# What its script kept counts once the run worked (lib/gather.py, keep).
+rc=0
+"$ROOT/bin/job-session" "$JOB" "$label" "$prompt_file" || rc=$?
+(( rc != 0 )) || python3 "$ROOT/lib/gather.py" keep "$JOB"
+exit "$rc"

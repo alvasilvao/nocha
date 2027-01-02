@@ -80,13 +80,13 @@ export const postReply = createServerFn({ method: 'POST' })
   .validator((d: { postId: number; text: string; pasted?: number }) => ({ postId: Number(d.postId), text: replyText(d.text), pasted: checkPasted(d.pasted) }))
   .handler(async ({ data }) => sendReply(data.postId, data.text, data.pasted))
 
-/** Create project under a plan: my yes to that plan, as a reply. */
+/** The button under a plan (Create project, Create job, Use script): my yes to that plan, as a reply. */
 export const acceptPlan = createServerFn({ method: 'POST' })
   .validator((d: { postId: number; plan: number }) => {
     if (!Number.isSafeInteger(d?.postId) || !Number.isSafeInteger(d.plan)) throw new Error('Choose a plan')
     return { postId: d.postId, plan: d.plan }
   })
-  .handler(async ({ data }) => sendReply(data.postId, 'Create project', 0, data.plan))
+  .handler(async ({ data }) => sendReply(data.postId, '', 0, data.plan))
 
 /** The Drafts page's "Send now": the thread's draft sent as my reply, as the reply box would. */
 export const sendDraft = createServerFn({ method: 'POST' })

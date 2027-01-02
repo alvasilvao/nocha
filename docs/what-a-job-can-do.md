@@ -205,6 +205,17 @@ These run as the user, without confinement, so they have to be code you trust:
 - Nocha itself, the scheduler and the housekeeping (`nocha-sync`, `notes-commit`, `nocha-backup`).
 
 Only agents' runs are confined: what the model decides is what needs holding.
+**`gather.py`**, a script an agent proposed and you approved, is confined instead (`lib/gather.py`, `lib/gather_box.py`), as an agent that
+read a bad page could write a bad script:
+- **The web or your notes, never both**, whatever the job has. With the web it can't read the job's folder either, as its
+  results may quote notes. What it keeps between runs is apart for each, so changing one for the other carries nothing over.
+- Landlock and the run's proxy hold it as they hold a run. A seccomp filter of its own closes more: no Unix sockets (your
+  systemd's, Docker's), no sockets at all with your notes, and no signals to other processes, also before Linux 6.12.
+- It gets none of Nocha's environment, and doesn't run without Landlock's network rules (Linux 6.7).
+- Nothing makes or changes it but your yes, to a message that shows it whole: characters that don't show and very long lines are refused, and
+  what's made is checked against what you saw (`lib/gather_plan.py`).
+- What it prints is marked as data in the prompt. That's a request, not a lock: text from a page can still mislead the AI.
+
 What a job's scripts read or change beyond its rules is said in its `scripts.txt`, which New job and
 Agents show with the rules.
 

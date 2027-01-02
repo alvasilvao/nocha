@@ -227,7 +227,7 @@ export function ThreadView({
                 {r.id === data.plan && (
                   <div className="px-4 pb-1 pl-[3.75rem] md:px-5 md:pl-[4rem]">
                     <Button size="sm" disabled={creating} onClick={() => void createFromPlan(r.id)}>
-                      {creating ? 'Creating…' : 'Create project'}
+                      {creating ? (data.planAction?.startsWith('Create') ? 'Creating…' : 'Working…') : data.planAction}
                     </Button>
                   </div>
                 )}

@@ -564,6 +564,11 @@ const SECTIONS: Section[] = [
           needs no new access it makes at once; for a new agent, several jobs or more access, it says what it would make and waits
           for your yes. Or pick from <Link to="/new-job">ideas and templates</Link>, or write one yourself there.
         </li>
+        <li>
+          <b>A job with a script</b>: when a step is the same every run (fetch a page, keep only what’s new), an agent may propose a small script that runs before the AI.
+          You see all of it, with what it can reach: the web or your notes, never both. <b>Create job</b> or <b>Use script</b> makes it, and it’s tried once before it counts.
+          To change it, ask in the job’s thread.
+        </li>
       </ul>
     ),
   },

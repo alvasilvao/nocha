@@ -10,7 +10,7 @@ import sys
 
 import jobs
 
-SKIP_DIRS = {"data"}  # the job's own output, not its setup (its work places too: permissions.work_places)
+SKIP_DIRS = {"data", "gather"}  # the job's own output (and what its gather.py keeps), not its setup (its work places too: permissions.work_places)
 DIFF_LINES = 40  # longer diffs are cut in the thread (the commit has it all)
 # The default agent's line for new times, alone on its line: ⏰ picks = ["06:10"]
 TIMES_LINE = re.compile(r"^[ \t]*`?\u23f0\ufe0f?[ \t]*([a-z0-9][a-z0-9-]*)[ \t]*=[ \t]*(\[[^\n]*\])[ \t]*`?[ \t]*$\n?", re.M)

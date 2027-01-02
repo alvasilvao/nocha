@@ -41,3 +41,4 @@ The main ones. [What a job can do](docs/what-a-job-can-do.md#not-covered-yet) ha
 - **Anyone signed in to Nocha can point it at another folder in your home**, and then read and change the notes there.
   Lost a phone that's signed in? Remove it in Settings → Phone & devices.
 - **A job's `prepare` and `after` scripts aren't confined.** They run as you: use only ones you trust.
+  A `gather.py`, which an agent writes and you approve, is confined.

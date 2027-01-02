@@ -8,7 +8,7 @@ import { savedState, toMessage } from './message-view.server'
 import type { Message } from './message-view.server'
 import { agentMarks } from './answers.server'
 import { mentionOf, mentionable, whoAnswers } from './mentions.server'
-import { listThreads, metaOf, planWaiting, threadInfo, threadRows } from './threads.server'
+import { type PlanAction, listThreads, metaOf, planAction, planWaiting, threadInfo, threadRows } from './threads.server'
 import type { RunView } from './answer-runs.server'
 import { hm, shortWhen, ymd } from '#/lib/dates'
 import type { Mentionable } from '#/lib/mentions'
@@ -36,8 +36,10 @@ export type ThreadPage = {
   answering: RunView | null
   /** My last reply, when nothing answered it and nothing is answering it (stopped, crashed). */
   unanswered: number | null
-  /** The reply with a project plan waiting for my yes (Create project), or null. */
+  /** The reply with a plan waiting for my yes (a project's, a job's script's), or null. */
   plan: number | null
+  /** What that yes does: its button. */
+  planAction: PlanAction | null
   /** The reply I've typed and not sent (from any device), or null. */
   draft: string | null
 }
@@ -127,6 +129,7 @@ export function threadPage(postId: number): ThreadPage | null {
     const failed = metaOf(r.meta).failedReply
     return { ...toMsg(r), agentMark: agentMark.get(r.id), failedReply: typeof failed === 'number' ? failed : null }
   })
+  const waiting = planWaiting(t)
   const answering = threadInfo([postId]).get(postId)?.answering ?? null
   const last = t.replies.at(-1)
   // My last reply with no answer, or a question to Claude with none yet (it's its own first reply).
@@ -147,7 +150,8 @@ export function threadPage(postId: number): ThreadPage | null {
     mentionable: mentionable(t),
     answering,
     unanswered,
-    plan: answering ? null : (planWaiting(t)?.id ?? null),
+    plan: answering ? null : (waiting?.id ?? null),
+    planAction: answering || !waiting ? null : planAction(waiting),
     draft: draftOf(postId)?.body ?? null,
   }
 }

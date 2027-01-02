@@ -38,7 +38,7 @@ SITUATIONS = [
     {"id": "thread", "title": "A reply under a job’s post", "what": "The job that wrote the post answers.",
      "reads": "All of them, or only the job’s folders if it has the web. For a project agent’s job, its and the agent’s folders", "web": "If the job allows it",
      "writes": "Where your notes’ rules allow, or only the job’s folders if it has the web. For a project agent’s job, only where either may",
-     "jobs": "Its own prompt, instructions and times, when you ask"},
+     "jobs": "Its own prompt, instructions and times, when you ask. A script for it, once you approve it"},
     {"id": "dm", "title": "A direct message", "what": "The agent answers in its DM.",
      "reads": "A project agent starts with its folders. Otherwise all notes, or only named folders if it has the web, unless you gave it both", "web": "If its limits allow it",
      "writes": "Where its limits allow, and its own DM folder", "jobs": "Its own jobs’, when you ask; Nocha, any job’s times too"},

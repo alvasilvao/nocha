@@ -211,6 +211,9 @@ def script_access(job):
     """What its prepare and after do beyond its [rules] (they run unconfined): one line each in its
     scripts.txt (copied from its template; # starts a comment). Without one, what lib/prepare.py lets its
     prepare open."""
+    if job.gather:
+        return ["Its own script runs first, with the web and none of your notes" if job.gather == "web"
+                else "Its own script runs first, and can read what the job may, without the web"]
     if not job.file("prepare") and not job.file("after"):
         return []
     says = job.dir / "scripts.txt"

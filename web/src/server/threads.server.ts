@@ -114,17 +114,32 @@ export function canReply(post: { thread_id: number | null }) {
   return post.thread_id === null
 }
 
+export type PlanAction = 'Create project' | 'Create job' | 'Use script' | 'Remove script'
+
 /** A question of mine to an agent (in its DM, agent.server.ts): the post is its own first "reply". */
 export function isQuestion(post: { thread_id: number | null; author: string; meta: string | null }) {
   return post.thread_id === null && post.author === 'me' && metaOf(post.meta).agent === 'claude'
 }
 
-/** The project plan waiting for my yes: Nocha's answer to my last message in its DM, with nothing said since. */
+/** What my yes to a plan does, as its button and my reply say it. */
+export function planAction(row: { meta: string | null }): PlanAction | null {
+  const meta = metaOf(row.meta)
+  if (meta.projectProposal) return 'Create project'
+  const script = meta.scriptPlan as { do?: unknown; remove?: unknown } | undefined
+  if (!script || typeof script !== 'object') return null
+  return script.do === 'propose-job' ? 'Create job' : script.remove === true ? 'Remove script' : 'Use script'
+}
+
+/** The plan waiting for my yes, with nothing said since: a project's or a job's script's, in Nocha's answer to my last message
+ *  in its DM; or a script's for its own job, in a job's answer in its thread. */
 export function planWaiting<R extends { author: string; meta: string | null; id: number }>(t: { post: { id: number; channel_id: string; thread_id: number | null; author: string; meta: string | null }; replies: R[] }) {
   const last = t.replies.at(-1)
-  if (t.post.channel_id !== DM_CHANNEL || !isQuestion(t.post) || last?.author !== DM_CHANNEL) return null
+  if (!last) return null
   const meta = metaOf(last.meta)
-  return meta.projectProposal && !meta.mention && meta.replyTo === (t.replies.at(-2) ?? t.post).id ? last : null
+  if (meta.mention || meta.replyTo !== (t.replies.at(-2) ?? t.post).id || !planAction(last)) return null
+  if (t.post.channel_id === DM_CHANNEL && isQuestion(t.post) && last.author === DM_CHANNEL) return last
+  const script = meta.scriptPlan as { do?: unknown; job?: unknown } | undefined
+  return !meta.projectProposal && script?.do === 'propose-script' && script.job === last.author && last.author !== 'me' ? last : null
 }
 
 /**

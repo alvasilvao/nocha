@@ -15,7 +15,8 @@
     commands = ["video-search"]           # names: a tool in bin/, or a program on PATH
 
 Next to it: prompt.md (what the job does), and optionally instructions.md (my standing instructions,
-added to the prompt; a thread may change them), prepare and after. `template = "<name>"` says
+added to the prompt; a thread may change them), prepare and after, or gather.py
+(`gather = "web"` or `"notes"`: lib/gather.py). `template = "<name>"` says
 which template it was made from: its prompt and scripts were copied from templates/<name>/ then
 (copy_template) and are the job's own, so a change to the template doesn't reach it. A folder in jobs/ without a job.toml isn't a job.
 
@@ -50,9 +51,12 @@ EDITABLE = ("prompt.md", "instructions.md")
 # Helper scripts a reply may write for a job that may run commands (shell = true): its runs use them,
 # inside their rules. A folder of the job's setup: runs can't change it.
 SCRIPTS = "scripts"
+# The script an agent wrote and I approved, run confined before the AI (lib/gather.py): with the web, or with my notes.
+GATHER = "gather.py"
+GATHER_USES = ("web", "notes")
 # A job's setup: what its runs follow. Never written by a run (lib/runner.py keeps it read-only;
 # load() refuses a write place that is one); a reply may change only EDITABLE, the schedule and SCRIPTS.
-SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS, "scripts.txt", "__pycache__")
+SETUP = (MANIFEST, *EDITABLE, "prepare", "after", SCRIPTS, "scripts.txt", "__pycache__", GATHER, "gather")
 # What a job runs on: its prompt, and the scripts around it.
 JOB_FILES = ("prompt.md", "prepare", "after")
 
@@ -64,7 +68,7 @@ def is_setup(name):
 
 # "channel": a channel of its own; "none": not posted.
 POSTS = ("channel", "none")
-TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes", "engine", "model"}
+TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes", "engine", "model", "gather"}
 MAX_MINUTES = 20   # a run's default time limit; the unit's TimeoutStartSec=1h is the backstop
 
 
@@ -85,6 +89,7 @@ class Job:
     model: str = ""                  # its own, else its agent's, else the default ("": the engine's)
     models: tuple = ()               # those chosen for it, at most one that counts (nocha_home.runs_on)
     pinned: bool = False             # job.toml says its engine: it keeps to it whatever is in use
+    gather: str = ""                 # what its gather.py uses: "web" or "notes" ("": it has none)
 
     @property
     def channel_name(self):
@@ -179,6 +184,17 @@ def from_manifest(d, text):
         if base == "job" and is_setup(sub.strip("/").split("/")[0]):
             raise JobError(f"{where}: `{p}` is the job's own setup: a run can't write it (a reply in its "
                            "thread changes it, when you ask)")
+    gather = m.get("gather", "")
+    if gather:
+        if gather not in GATHER_USES:
+            raise JobError(f'{where}: gather is "web" or "notes" (what its {GATHER} uses)')
+        if gather == "web" and not rules.web:
+            raise JobError(f"{where}: its {GATHER} uses the web, and its rules don't have it")
+        if (d / GATHER).is_symlink() or not (d / GATHER).is_file():
+            raise JobError(f"{where}: it says gather, and there's no {GATHER}")
+        # prepare runs unconfined and may import what's in the job's folder.
+        if (d / "prepare").exists():
+            raise JobError(f"{where}: a job has a prepare or a {GATHER}, not both")
     own_engine, own = m.get("engine", ""), models_from(m.get("model", ""), where)
     if "engine" in m and own_engine not in ENGINES:
         raise JobError(f'{where}: engine is "claude" or "pi"')
@@ -187,7 +203,7 @@ def from_manifest(d, text):
                        f'one of {", ".join(PI_PROVIDERS)}')
     model = runs_on(own_engine, own, load_agent(agent).models)
     return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused,
-               own_engine == "claude", model, own, own_engine == "pi")
+               own_engine == "claude", model, own, own_engine == "pi", gather)
 
 
 def check_limits(job):
@@ -273,7 +289,7 @@ def describe(job):
         "agent": agent_of(job).id, "paused": job.paused, "schedule": job.schedule, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,
         # Its own model that counts now ("": its agent's or the default), all chosen for it, and whether its engine is its own.
         "model": job.model if job.model in job.models else "", "models": job.models, "pinned": job.pinned,
-        "rules": dataclasses.asdict(job.rules),
+        "rules": dataclasses.asdict(job.rules), "gather": job.gather,
         "editable": [p.name for p in job.editable()],
         "files": {n: ({"path": str(f)} if (f := job.file(n)) else None) for n in JOB_FILES},
         "instructions": instructions(job),

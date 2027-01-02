@@ -245,7 +245,7 @@ class NotesInAThread(unittest.TestCase):
 prompt="$(cat)"; case "$prompt $*" in *VAULT-RULES*) r=agents;; *) r=no-agents;; esac
 case "$prompt" in *"so here you see only these"*"{NOTES}/Study/"*) r="$r told";; esac
 case "$*" in *"How notes work in Nocha"*) ;; *) r="$r untold";; esac
-left="${{prompt//"{{{{DATE}}}}"/}}"; left="${{left//"{{{{TIME}}}}"/}}"  # those are for a job's prompt (dm_actions.POSTED_FILES)
+left="${{prompt//"{{{{DATE}}}}"/}}"; left="${{left//"{{{{TIME}}}}"/}}"; left="${{left//"{{{{CONTEXT}}}}"/}}"  # those are for a job's prompt (dm_actions.POSTED_FILES, gather_plan.HOW)
 case "$left" in *"{{{{"*) r="$r placeholder";; esac
 s="$(cat {NOTES}/Private/n.md {NOTES}/Study/n.md 2>/dev/null | tr '\\n' ' ')"
 echo x 2>/dev/null >{NOTES}/Private/new.md && s="$s wrote"

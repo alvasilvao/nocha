@@ -9,6 +9,7 @@ import runner
 import jobs
 import agents
 import dm_actions
+import gather_plan
 
 # What an answer in a job's thread may change, when I ask: the job's own instructions and schedule.
 EDITABLE = {
@@ -307,12 +308,12 @@ def own_notes_text(read, write, web=True):
     return "\n".join(lines)
 
 
-def answer_parts(spec, editable=(), scripts=None, dm_jobs=(), may=None, commands="", notes=NOTES_TEXT):
+def answer_parts(spec, editable=(), scripts=None, dm_jobs=(), may=None, commands="", notes=NOTES_TEXT, script=""):
     """What an answer is told besides my message, by the placeholder of its template each goes in, with a
-    few words for what it is. may: a DM's access (dm_access)."""
+    few words for what it is. may: a DM's access (dm_access). script: how a job's thread proposes one (gather_plan.thread_text)."""
     if spec.get("agent") != AGENT:
         return {"{{NOTES}}": ("my notes", notes),
-                "{{EDITABLE}}": ("what you may change and run", editable_text(editable, scripts) + (f"\n- {commands.strip()}" if commands else ""))}
+                "{{EDITABLE}}": ("what you may change and run", editable_text(editable, scripts) + (f"\n- {commands.strip()}" if commands else "") + (f"\n{script}" if script else ""))}
     # Who's answering: from Nocha (the DM's agent, its jobs and posts), else the default agent.
     who = spec.get("dmContext")
     first = dm_agent(spec) == agents.DEFAULT_AGENT
@@ -320,7 +321,7 @@ def answer_parts(spec, editable=(), scripts=None, dm_jobs=(), may=None, commands
     return {"{{PLACE}}": ("what you see", dm_place_text(may) if may is not None else "You're in my notes vault."),
             "{{AGENT}}\n": ("who you are, your jobs and their latest posts", who if isinstance(who, str) and who.strip() else assistant_context()),
             "{{EDITABLE}}\n": ("what you may change and run", where + commands + dm_editable_text(dm_jobs)
-                              + (dm_actions.actions_text() if first else "") + no_new_text(spec)),
+                              + (dm_actions.actions_text() + gather_plan.dm_text() if first else "") + no_new_text(spec)),
             "{{TIMES}}\n": ("when jobs run", all_times_text(spec))}
 
 

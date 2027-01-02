@@ -26,6 +26,7 @@ const page = (over: Partial<ThreadPage> = {}): ThreadPage => ({
   answering: null,
   unanswered: null,
   plan: null,
+  planAction: null,
   draft: null,
   mentionable: [],
   ...over,
@@ -321,13 +322,18 @@ it('a channel’s post is led by its heading, as in its feed; the bot’s answer
 
 it('Create project under the plan waiting for my yes accepts that plan, once, and keeps what I’m typing', async () => {
   server.acceptPlan.mockResolvedValue({ id: 10, error: null })
-  show({ replies: [reply(8), reply(9)], plan: 9, draft: 'Maybe later' })
+  show({ replies: [reply(8), reply(9)], plan: 9, planAction: 'Create project', draft: 'Maybe later' })
   const button = screen.getByRole('button', { name: 'Create project' })
   fireEvent.click(button)
   fireEvent.click(button)
   await waitFor(() => expect(server.acceptPlan).toHaveBeenCalledWith({ data: { postId: 7, plan: 9 } }))
   expect(server.acceptPlan).toHaveBeenCalledOnce()
   expect(box().value).toBe('Maybe later')
+})
+
+it('says what the yes does under a job’s script', () => {
+  show({ replies: [reply(8), reply(9)], plan: 9, planAction: 'Use script' })
+  expect(screen.getByRole('button', { name: 'Use script' })).toBeTruthy()
 })
 
 it('has no Create project without a plan waiting', () => {

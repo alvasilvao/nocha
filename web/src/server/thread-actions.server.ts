@@ -8,19 +8,20 @@ import { postMessage } from './messages.server'
 import { replyRunning } from './answer-runs.server'
 import { startReply } from './answers.server'
 import { defaultAgent, mentionIn } from './mentions.server'
-import { metaOf, latestReplyId, markThreadRead, markThreadUnread, planWaiting, threadRows } from './threads.server'
+import { metaOf, latestReplyId, markThreadRead, markThreadUnread, planAction, planWaiting, threadRows } from './threads.server'
 import { currentMessageId } from './todos.server'
 import { DM_CHANNEL } from '#/lib/dm'
 import { projectProposal } from './project-proposal.server'
+import { acceptScript } from './script-plan.server'
 import { errorText } from '#/lib/errors'
 
-/** A reply that says yes to a project plan, and nothing else. */
-const YES = /^(?:yes|yes,? please|ok|okay|s[ií]|go ahead|looks good|create project|yes,? create (?:it|the project))[.!]?$/i
+/** A reply that says yes to a plan, and nothing else (or what its button says). */
+const YES = /^(?:yes|yes,? please|ok|okay|s[ií]|go ahead|looks good|yes,? create (?:it|the (?:project|job)))[.!]?$/i
 
 /**
  * Posts my reply in a post's thread, removes its draft and starts its answer: the agent's it names with
  * @, else the bot's on a post from a Claude run, else the default agent's (mentions.server.ts). `pasted`: how many of its words were (Activity).
- * `plan`: the project plan whose Create project I chose; a reply I'm typing stays.
+ * `plan`: the plan whose button I chose, which says what my reply does; a reply I'm typing stays.
  */
 export async function sendReply(postId: number, text: string, pasted = 0, plan?: number) {
   // The post may have a newer version since the page showed it, which has the thread now.
@@ -29,6 +30,10 @@ export async function sendReply(postId: number, text: string, pasted = 0, plan?:
   if (!t.canReply) throw new Error('This post doesn’t take replies')
   const waiting = planWaiting(t)
   if (plan !== undefined && waiting?.id !== plan) throw new Error('This plan isn’t the latest message any more. Ask for a new one.')
+  const action = waiting && planAction(waiting)
+  if (plan !== undefined && action) text = action
+  const says = text.trim().replace(/[.!]$/, '').toLowerCase()
+  const yes = waiting && (plan !== undefined || YES.test(text.trim()) || says === action?.toLowerCase())
   const mention = mentionIn(t, text) ?? defaultAgent(t)?.id
   const id = postMessage({
     channel: t.post.channel_id,
@@ -41,7 +46,20 @@ export async function sendReply(postId: number, text: string, pasted = 0, plan?:
   if (plan === undefined) clearDraft(t.post.id)
   markThreadRead(t.post.id, id)
   // Consume only the immediately preceding plan. Posting the user's reply above prevents replay.
-  if (waiting && !mention && (plan !== undefined || YES.test(text.trim()))) {
+  if (waiting && !mention && yes && action !== 'Create project') {
+    let body
+    try {
+      // It makes what the message shows, or nothing (lib/gather_plan.py), then tries the script: up to a minute.
+      body = await acceptScript(metaOf(waiting.meta).scriptPlan, waiting.body, `a Nocha thread, #${t.post.id}`)
+    } catch (e) {
+      body = 'Nothing was set up. ' + errorText(e)
+    }
+    // By whoever proposed it. projectResult: it's told with my next message.
+    postMessage({ channel: t.post.channel_id, threadId: t.post.id, body, author: waiting.author, authorName: waiting.author_name,
+      ...(waiting.author_icon ? { authorIcon: waiting.author_icon } : {}), meta: { replyTo: id, projectResult: true } })
+    return { id, error: null }
+  }
+  if (waiting && !mention && yes) {
     let body
     try {
       const proposed = projectProposal(metaOf(waiting.meta).projectProposal)

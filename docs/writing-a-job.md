@@ -42,6 +42,7 @@ The result appears as a post in the job's channel (`~weather`). The channel is c
 | `instructions.md` | optional | your standing instructions on top of the prompt; a thread may change them |
 | `prepare` | optional, executable | runs first; what it prints becomes `{{CONTEXT}}`; exit 10 skips the run |
 | `after` | optional, executable | runs with the result file once it's saved |
+| `gather.py` | optional, instead of `prepare` | the same, written by an agent and approved by you; [confined](#gatherpy) |
 | `scripts/` | optional | helper scripts its runs use (with `shell = true`); a thread may add and change them |
 | `data/` | made for it | its results and any state it keeps (in git from the nightly backup on) |
 
@@ -244,6 +245,23 @@ Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `
 - **`after`** gets the result file's path. It runs outside the run's confinement, as your own code, so
   it can do what the run itself may not. daily-review's checks the new note and archives the old one.
   A failure is reported in the run.
+
+## `gather.py`
+
+A script an agent wrote for the job, and you approved. Like `prepare`, it runs first, its output fills `{{CONTEXT}}` (or goes
+at the end of a prompt without one), and exit 10 skips the run. Unlike `prepare`, it's confined, as the run is, and a little more:
+
+- It has the web or your notes, never both: `gather = "web"` or `"notes"` in `job.toml`. With the web it reads none of your
+  notes, nor the job's folder. With notes it reads what the job may, and has no network.
+- It writes only files it keeps for next time, in the folder it starts in (`gather/web/` or `gather/notes/`). They're saved
+  once the whole run has worked, so a run that failed finds the same things new.
+- It uses only Python's standard library, and has 60 seconds, 512 MB of memory and 100 KB to print.
+- When it fails, or prints nothing, the job doesn't run and ~alerts says why.
+
+Ask Nocha in its DM for a job with one ("check this page every morning, and only tell me what's new"), or ask in a job's
+thread. You see all of the script, or what changes in it, and **Create job** or **Use script** makes exactly that. It's
+then tried once, keeping nothing: a new job stays paused until its script works, and a change replaces nothing until it does.
+A job with a `prepare` can't have one. `lib/gather.py test <name>` tries it by hand.
 
 ## Templates: a kind of job
 

@@ -4,11 +4,14 @@ It asks in its answer, with a ```nocha block holding a JSON list ("do" says what
 and has it carried out here, by bin/agent and bin/job-new, with their checks and commits, and what was done, or why
 not, is said under the answer. Never a shell, or commands past Nocha's own tools or what the agent already has: it
 reads the web, and those are the ones that reach past the notes. I give them on the Agents page."""
+import contextlib
 import dataclasses
+import fcntl
 import json
 import re
 import subprocess
 import sys
+import time
 import unicodedata
 
 import agents
@@ -202,7 +205,30 @@ def _fields(a, names):
     return [x for k in names if k in a for x in (f"--{k}", a[k])]
 
 
+@contextlib.contextmanager
+def job_lock(name):
+    """The lock a reply in the job's thread holds while it may change its files (bin/bot-reply; bin/agent takes it too)."""
+    lock = jobs.STATE / "replies" / f"job-{name}.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "a") as f:
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > deadline:
+                    raise Refused(f"a reply in {name}'s thread is changing it: try again when it's answered") from None
+                time.sleep(0.2)
+        yield
+
+
 def _new_job(a, by):
+    return make_job(a, by)[0]
+
+
+def make_job(a, by, paused=False):
+    """Makes a job from its action. Returns (what to say, its name). paused: it has its times, and doesn't run yet."""
     agent = _agent(a.get("agent") or agents.DEFAULT_AGENT)
     times = [" ".join(t.split()) for t in a["schedule"]]
     scheduler.check(times)
@@ -230,7 +256,7 @@ def _new_job(a, by):
     name = _free_name(a["label"])
     label = " ".join(a["label"].split())[:60]
     icon = "".join(list(a.get("icon", "").strip())[:4])
-    _tool("job-new", *made, name, "--label", label, *(["--icon", icon] if icon else []), "--agent", agent.id,
+    _tool("job-new", *made, name, *(["--paused"] if paused else []), "--label", label, *(["--icon", icon] if icon else []), "--agent", agent.id,
           *(x for t in times for x in ("--when", t)),
           *(([] if rules.web else ["--no-web"]) if template else ["--rules", _json(rules), "--prompt", a["prompt"].strip()[:8000]]))
     if a.get("instructions", "").strip():
@@ -243,7 +269,7 @@ def _new_job(a, by):
         _git("commit", "-q", "-m", f"{name}: new job ({by})", "--", *paths)
     job = jobs.load(name)
     return (f"✨ **New job {job.icon} {job.label}** (`{name}`), {agent.label}'s · {' · '.join(job.schedule)}\n\n{_words(job.rules)}"
-            + (f"\n\n{agent.label}'s limits now also allow: {', '.join(added)}." if added else ""))
+            + (f"\n\n{agent.label}'s limits now also allow: {', '.join(added)}." if added else "")), name
 
 
 def _git(*args):
