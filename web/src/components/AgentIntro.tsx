@@ -8,7 +8,7 @@ import { PageMenu, heldRow } from '#/components/RowMenu'
 import { Button } from '#/components/ui/button'
 import { getAgentIntro } from '#/functions/agents'
 import type { AgentIntro as Intro } from '#/functions/agents'
-import { entryWords } from '#/lib/schedule-words'
+import { timesWords } from '#/lib/schedule-words'
 import { cn } from '#/lib/utils'
 import { DEFAULT_SETTINGS } from '#/lib/settings'
 import { STEPS } from '#/lib/setup-steps'
@@ -69,7 +69,7 @@ export function AgentIntro({ id, who, loaded, empty, onSuggest }: { id: string; 
                 <span aria-hidden>{j.icon}</span>
                 <span className="shrink-0 font-medium">{j.label}</span>
                 <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
-                  {j.paused ? 'paused' : j.when.length ? j.when.map(entryWords).join(' · ') : 'not scheduled'}
+                  {j.paused ? 'paused' : j.when.length ? timesWords(j.when, j.timezone) : 'not scheduled'}
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </Link>

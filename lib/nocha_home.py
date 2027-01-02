@@ -8,6 +8,8 @@ import pathlib
 import re
 import shlex
 import subprocess
+import time
+import zoneinfo
 
 import daily
 
@@ -32,8 +34,27 @@ BIN = CODE / "bin"
 TEMPLATES = CODE / "templates"
 
 
+def is_time_zone(name):
+    try:
+        return isinstance(name, str) and bool(name) and bool(zoneinfo.ZoneInfo(name))
+    except (ValueError, OSError, zoneinfo.ZoneInfoNotFoundError):
+        return False
+
+
+def use_time_zone():
+    """This process, and what it starts, in nocha.toml's `timezone` (Settings → Profile); none there: as it was
+    started (TZ in .env). A run of a job fixed to a time zone is in that one (bin/job-run sets it). Whether that changed it: what runs for long asks again (bin/nocha-scheduler)."""
+    name = os.environ.get("NOCHA_JOB_TIMEZONE") or settings().get("timezone")
+    if not name or name == os.environ.get("TZ"):
+        return False
+    os.environ["TZ"] = name
+    time.tzset()
+    return True
+
+
 def settings():
     """nocha.toml, the data folder's settings ({} if there's none): `notes`, the vault's folder,
+    `timezone`, the time zone it all happens in (use_time_zone),
     `hosts`, the names Nocha answers to besides this machine (e.g. its tailnet name),
     `private`, the folders to warn about with the web (PRIVATE),
     `reply`, the command that answers replies in threads (REPLY), `[folders]`, the vault's
@@ -48,6 +69,8 @@ def settings():
         raise SystemExit(f"{SETTINGS}: {e}")
     if "notes" in s and not isinstance(s["notes"], str):
         raise SystemExit(f"{SETTINGS}: notes is a folder, e.g. \"~/notes\"")
+    if "timezone" in s and not is_time_zone(s["timezone"]):
+        raise SystemExit(f"{SETTINGS}: timezone is a time zone's name, e.g. \"America/Santiago\"")
     if "hosts" in s and not (isinstance(s["hosts"], list) and all(isinstance(h, str) and h and "," not in h for h in s["hosts"])):
         raise SystemExit(f"{SETTINGS}: hosts is a list of names, e.g. [\"me.tailnet.ts.net\"]")
     if "reply" in s and not isinstance(s["reply"], str):
@@ -346,6 +369,8 @@ def daily_setup(vault, folders):
     os.environ["NOCHA_DAILY"] = json.dumps({"for": key, "daily": out})
     return out
 
+
+use_time_zone()
 
 # The notes vault: NOTES_DIR (tests, a trial), else nocha.toml's `notes`, else ~/notes.
 # For a space the container mount is authoritative. A stale setting must never

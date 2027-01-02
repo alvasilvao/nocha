@@ -1,13 +1,17 @@
 """lib/scheduler.py and bin/nocha-scheduler: Nocha's scheduler. Its real runs: test_builtin.py."""
 import datetime as dt
 import os
+import pathlib
 import shutil
 import signal
 import subprocess
+import tempfile
+import time
 import unittest
 from unittest import mock
 
 from support import CODE, NOCHA, make_job, script
+import nocha_home
 import scheduler as s
 
 T = dt.datetime
@@ -121,6 +125,122 @@ class Due(unittest.TestCase):
         self.assertIsNone(s.due(sync, st, None, st - D(minutes=1), st))
         # The clock went back an hour (summer time ends): due now, not in an hour.
         self.assertEqual(s.due(sync, st + D(minutes=10), st + D(minutes=70), st + D(minutes=70), st), "due")
+
+
+class TimeZone(unittest.TestCase):
+    """Another time zone chosen in Settings: nocha.toml's `timezone`. The scheduler's times are local ones."""
+
+    def test_going_west_runs_nothing_twice_and_going_east_nothing_less(self):
+        t = job_task("07:00")
+        # Ran at 07:00 in Stockholm; at 08:40 it's 04:40 in Santiago.
+        ran, west = T(2027, 1, 2, 7, 0, 1), T(2027, 1, 2, 4, 40)
+        self.assertIsNone(s.due(t, west, T(2027, 1, 2, 8, 40), ran, west))
+        self.assertIsNone(s.due(t, T(2027, 1, 2, 7, 0, 1), T(2027, 1, 2, 6, 59, 1), ran, west))
+        self.assertEqual(s.due(t, T(2027, 1, 3, 7, 0, 1), T(2027, 1, 3, 6, 59, 1), ran, west), "due")
+        # 05:00 in Santiago is 09:00 in Stockholm: 07:00 was jumped over.
+        east = T(2027, 1, 4, 9, 0)
+        self.assertEqual(s.due(t, east, T(2027, 1, 4, 5, 0), T(2027, 1, 3, 7, 0, 1), east), "missed")
+
+    def clock(self, zone):
+        """This process's clock in another time zone."""
+        patch = mock.patch.dict(os.environ, {"TZ": zone})
+        patch.start()
+        self.addCleanup(time.tzset)
+        self.addCleanup(patch.stop)
+        time.tzset()
+
+    def rome(self):
+        return s.Task("rome", ["bin/job-run", "rome"], s.check(["07:00"], "Europe/Rome"), job="rome")
+
+    def test_a_job_with_its_own_zone_keeps_to_it(self):
+        t = self.rome()
+        self.assertEqual(s.describe(t), "daily 07:00 (Europe/Rome)")
+        self.clock("America/Santiago")
+        self.assertEqual(s.next_time(t, T(2027, 1, 2, 9, 0), None), T(2027, 1, 3, 3, 0))
+        # Summer there, winter here: an hour less.
+        self.assertEqual(s.next_time(t, T(2027, 7, 2, 9, 0), None), T(2027, 7, 3, 1, 0))
+        self.assertEqual(s.due(t, T(2027, 1, 3, 3, 0, 1), T(2027, 1, 3, 2, 59, 1), None, T(2027, 1, 2)), "due")
+        self.assertIsNone(s.due(t, T(2027, 1, 3, 7, 0, 1), T(2027, 1, 3, 6, 59, 1), T(2027, 1, 3, 3, 0, 1), T(2027, 1, 2)))
+        # Its days are the ones there: Monday 01:00 in Tokyo is a Sunday here.
+        tokyo = s.Task("t", [], s.check(["Mon 01:00"], "Asia/Tokyo"), job="t")
+        self.assertEqual(s.next_time(tokyo, T(2027, 1, 2, 9, 0), None), T(2027, 1, 3, 13, 0))
+
+    def fly(self, task, ran, leave, to):
+        """The times it runs in the two days after I go from one zone to another, having run at `ran`."""
+        with tempfile.TemporaryDirectory() as d:
+            state = s.State(pathlib.Path(d) / "state.json")
+            state.ran(task.name, ran)
+            state.looked(leave)
+            state.save()
+            moment = leave.timestamp()
+            self.clock(to)
+            state = s.State(state.path)
+            out, started = [], dt.datetime.fromtimestamp(moment)
+            for i in range(0, 48 * 60):
+                now = dt.datetime.fromtimestamp(moment + 60 * i)
+                if s.due(task, now, *state.seen(task), started):
+                    out.append(f"{now:%d %H:%M}")
+                    state.ran(task.name, now)
+                state.looked(now)
+            return out
+
+    def test_flying_changes_nothing_for_a_job_with_its_own_zone(self):
+        # Home from Santiago: it ran at 03:00, and 05:00 becomes 09:00. 07:00 isn't "jumped over": that's when it ran.
+        self.clock("America/Santiago")
+        self.assertEqual(self.fly(self.rome(), T(2027, 1, 4, 3, 0, 1), T(2027, 1, 4, 5, 0), "Europe/Stockholm"), ["05 07:00", "06 07:00"])
+        # And out again.
+        self.assertEqual(self.fly(self.rome(), T(2027, 1, 6, 7, 0, 1), T(2027, 1, 6, 8, 40), "America/Santiago"), ["07 03:00", "08 03:00"])
+
+    def test_flying_with_a_job_that_follows_me(self):
+        self.clock("Europe/Stockholm")
+        mine = job_task("07:00")
+        self.assertEqual(self.fly(mine, T(2027, 1, 2, 7, 0, 1), T(2027, 1, 2, 8, 40), "America/Santiago"), ["03 07:00"])
+        self.assertEqual(self.fly(mine, T(2027, 1, 4, 7, 0, 1), T(2027, 1, 5, 5, 0), "Europe/Stockholm"), ["05 09:00", "06 07:00", "07 07:00"])
+
+    def test_a_state_from_before_has_no_moments(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "state.json"
+            f.write_text('{"tick": "2027-01-02T08:40:01", "started": null, "last": {"rome": "2027-01-02T07:00:01"}}')
+            self.assertEqual(s.State(f).seen(self.rome()), (T(2027, 1, 2, 8, 40, 1), T(2027, 1, 2, 7, 0, 1)))
+
+    def test_its_run_is_there_too(self):
+        if not shutil.which("bash"):
+            self.skipTest("no bash")
+        d = make_job("tz-run", 'label = "R"\nicon = "x"\nschedule = ["07:00"]\ntimezone = "Pacific/Kiritimati"\n[rules]\nread = ["job"]\nwrite = ["job:data"]\n',
+                     {"prompt.md": "x", "prepare": '#!/bin/sh\ndate +%z\npython3 -c "import sys; sys.path.insert(0, \'$NOCHA_CODE/lib\'); import jobs, time; print(time.strftime(\'%z\'))"\n'}).dir
+        (d / "prepare").chmod(0o755)
+        r = subprocess.run([str(CODE / "bin" / "job-prepare"), "tz-run"], capture_output=True, text=True, env={**os.environ, "TZ": "UTC"})
+        self.assertEqual(r.stdout.split(), ["+1400", "+1400"], r.stderr)
+
+    def test_the_scheduler_takes_it_while_it_runs(self):
+        tool = script("nocha-scheduler")
+        toml = NOCHA / "nocha.toml"
+        before = toml.read_text() if toml.exists() else None
+        self.addCleanup(lambda: toml.unlink() if before is None else toml.write_text(before))
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        seen = []
+
+        def look(_state, now, started, _refused):
+            seen.append((now, started, subprocess.check_output(["date", "+%z"], text=True).strip()))
+            toml.write_text('timezone = "Asia/Kolkata"\n' + (before or ""))
+            if len(seen) == 2:
+                os.kill(os.getpid(), signal.SIGTERM)
+            return {}
+        try:
+            with mock.patch.dict(os.environ, {"TZ": "America/Santiago"}), mock.patch.object(tool, "look", look), \
+                    mock.patch.object(tool.time, "sleep"), mock.patch.object(tool, "say"):
+                tool.time.tzset()
+                self.assertEqual(tool.loop(), 0)
+        finally:
+            tool.time.tzset()
+        (first, _, was), (now, started, zone) = seen
+        self.assertEqual((was, zone), ("-0300", "+0530"))
+        self.assertAlmostEqual((now - first).total_seconds(), 8.5 * 3600, delta=60)
+        self.assertEqual(started, now)  # "since it started" is on the new clock too
+
+    def test_only_a_zone_there_is(self):
+        for name, ok in (("America/Santiago", True), ("UTC", True), ("Mars/Olympus", False), ("", False), ("../etc/passwd", False), ("America", False), ("+03:00", False), (3, False)):
+            self.assertEqual(nocha_home.is_time_zone(name), ok, name)
 
 
 class Jobs(unittest.TestCase):

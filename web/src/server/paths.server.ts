@@ -101,10 +101,11 @@ export type DailyNaming = { format: string; refused: string | null; from: 'toml'
 /** What threads and DMs may do in the notes: allow and deny lists (lib/nocha_home.py conversation_rules). */
 export type ConversationRules = { allow: string[]; deny: string[] }
 
-type Config = { folders: Folders; daily: DailyNaming; reply: string; voice: VoiceSettings; conversations: ConversationRules }
+type Config = { timezone: string; folders: Folders; daily: DailyNaming; reply: string; voice: VoiceSettings; conversations: ConversationRules }
 let cached: Config | undefined
 
 type Printed = {
+  timezone: string
   folders: { daily: string; daily_template: string; jobs: string; dms: string; attachments: string; reading: string }
   daily_format: string
   daily_refused: DailyNaming['refused']
@@ -117,8 +118,9 @@ type Printed = {
 /** This install's settings, read once from nocha.toml through bin/nocha-config (its JSON). */
 function config(): Config {
   if (!cached) {
-    const { folders: f, daily_format, daily_refused, daily_from, reply, voice: v, conversations } = JSON.parse(askConfig()) as Printed
+    const { timezone, folders: f, daily_format, daily_refused, daily_from, reply, voice: v, conversations } = JSON.parse(askConfig()) as Printed
     cached = {
+      timezone,
       folders: { daily: f.daily, dailyTemplate: f.daily_template, jobs: f.jobs, dms: f.dms, attachments: f.attachments, reading: f.reading },
       daily: { format: daily_format, refused: daily_refused, from: daily_from },
       reply,
@@ -137,6 +139,9 @@ export const voiceSettings = (): VoiceSettings => config().voice
 
 /** Who turns speech into text from now on (voice-key.server.ts wrote it in nocha.toml). */
 export const setVoiceProvider = (id: string) => void (config().voice.provider = id)
+
+/** The time zone chosen in Settings → Profile (nocha.toml's `timezone`), '' for the install's. */
+export const chosenTimeZone = (): string => config().timezone
 
 /** nocha.toml changed: whether it still can be read (throws what's wrong), without using it before the restart. */
 export const checkConfig = () => void askConfig()

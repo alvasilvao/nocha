@@ -60,6 +60,8 @@ export type AgentJob = {
   instructions: string
   ownPrompt: boolean
   schedule: string[]
+  /** The time zone those are in, whatever Nocha's is; '' or not there (an offline copy from before): Nocha's. */
+  timezone?: string
   paused: boolean
   /** "Daily 07:00", "off", "paused · daily 07:00". */
   when: string
@@ -125,6 +127,7 @@ export async function agentsPage(): Promise<{ agents: AgentCard[]; errors: Recor
           instructions: j.instructions,
           ownPrompt: !!j.files['prompt.md'],
           schedule: j.schedule,
+          timezone: j.timezone ?? '',
           paused: j.paused,
           when: r?.when ?? (j.schedule.length ? j.schedule.join(' · ') : 'off'),
           next: r?.next ?? null,
@@ -319,5 +322,11 @@ export const editJob = (job: string, f: JobFields) =>
     }),
   )
 export const deleteJob = (job: string) => changed(agentTool(['job-delete', job]).then((o) => JSON.parse(o) as { kept: string }))
-export const scheduleJob = (job: string, times: string[]) =>
-  changed(agentTool(['schedule', job, ...times]).then((o) => JSON.parse(o) as { schedule: string[] }))
+/** `timezone`: the job's own ('': Nocha's); left as it is when not given. */
+export const scheduleJob = (job: string, times: string[], timezone?: string) =>
+  changed(
+    agentTool(['schedule', job, ...times]).then(async (o) => {
+      if (timezone !== undefined) await agentTool(['timezone', job, ...(timezone ? [timezone] : [])])
+      return JSON.parse(o) as { schedule: string[] }
+    }),
+  )

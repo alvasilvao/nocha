@@ -28,8 +28,8 @@ ACTIONS = {
     "new-agent": ({"label"}, {"icon", "about", "soul", "access"}),
     "edit-agent": ({"agent"}, {"label", "icon", "about", "soul", "access"}),
     "delete-agent": ({"agent"}, set()),
-    "new-job": ({"label", "schedule"}, {"agent", "icon", "prompt", "instructions", "access", "template", "web"}),
-    "edit-job": ({"job"}, {"label", "icon", "prompt", "instructions"}),
+    "new-job": ({"label", "schedule"}, {"agent", "icon", "prompt", "instructions", "access", "template", "web", "timezone"}),
+    "edit-job": ({"job"}, {"label", "icon", "prompt", "instructions", "timezone"}),
     "move-job": ({"job", "agent"}, set()),
     "pause-job": ({"job"}, set()),
     "resume-job": ({"job"}, set()),
@@ -232,6 +232,9 @@ def make_job(a, by, paused=False):
     agent = _agent(a.get("agent") or agents.DEFAULT_AGENT)
     times = [" ".join(t.split()) for t in a["schedule"]]
     scheduler.check(times)
+    zone = a.get("timezone", "").strip()
+    if zone and not jobs.is_time_zone(zone):
+        raise Refused(f"{zone} isn't a time zone's name, like Europe/Rome")
     template = a.get("template")
     if template:
         if "prompt" in a or "access" in a:
@@ -259,6 +262,9 @@ def make_job(a, by, paused=False):
     _tool("job-new", *made, name, *(["--paused"] if paused else []), "--label", label, *(["--icon", icon] if icon else []), "--agent", agent.id,
           *(x for t in times for x in ("--when", t)),
           *(([] if rules.web else ["--no-web"]) if template else ["--rules", _json(rules), "--prompt", a["prompt"].strip()[:8000]]))
+    if zone:
+        f = jobs.JOBS / name / jobs.MANIFEST
+        jobs.write_whole(f, jobs.with_key(f.read_text(), "timezone", jobs.toml_text(zone)))
     if a.get("instructions", "").strip():
         with open(jobs.JOBS / name / "instructions.md", "a") as f:
             f.write(f"\n{a['instructions'].strip()[:4000]}\n")
@@ -268,7 +274,7 @@ def make_job(a, by, paused=False):
     if _git("add", "--", *paths) == 0:
         _git("commit", "-q", "-m", f"{name}: new job ({by})", "--", *paths)
     job = jobs.load(name)
-    return (f"✨ **New job {job.icon} {job.label}** (`{name}`), {agent.label}'s · {' · '.join(job.schedule)}\n\n{_words(job.rules)}"
+    return (f"✨ **New job {job.icon} {job.label}** (`{name}`), {agent.label}'s · {' · '.join(job.schedule)}{f' ({zone})' if zone else ''}\n\n{_words(job.rules)}"
             + (f"\n\n{agent.label}'s limits now also allow: {', '.join(added)}." if added else "")), name
 
 
@@ -304,7 +310,10 @@ def _do(a, by):
         return f"✏️ **Changed the agent {agents.load_agent(changed['id']).label}** ({', '.join(k for k in a if k not in ('do', 'agent'))}){said}"
     name = _job(a["job"])
     if do == "edit-job":
-        _tool("agent", "job-edit", name, *_fields(a, ("label", "icon", "instructions", "prompt")), *who)
+        if "timezone" in a:
+            _tool("agent", "timezone", name, a["timezone"], *who)
+        if fields := _fields(a, ("label", "icon", "instructions", "prompt")):
+            _tool("agent", "job-edit", name, *fields, *who)
         return f"✏️ **Changed the job** `{name}` ({', '.join(k for k in a if k not in ('do', 'job'))})"
     if do == "move-job":
         x = _agent(a["agent"])
@@ -366,12 +375,13 @@ def actions_text():
         "how it talks and what it cares about.",
         "- `edit-agent`: agent, and label?, icon?, about?, soul?, access? (it replaces all of its access).",
         "- `delete-agent`: agent. Its jobs come to you.",
-        "- `new-job`: label, schedule, agent? (none: you), icon?, instructions?, and either prompt and access?, or template and web? "
+        "- `new-job`: label, schedule, timezone?, agent? (none: you), icon?, instructions?, and either prompt and access?, or template and web? "
         "(false: without it). A job posts its result in a channel of its own, and is told how: the prompt says what to do and what to "
         "write, not where to post. For a run with nothing worth posting, have the prompt say to write the reason in `data/skipped.txt` "
         f"instead of a result. {POSTED_FILES} schedule is a list of times: `\"06:40\"` (every day), `\"Mon..Fri 07:00\"`, `\"Mon,Thu 18:30\"`, "
-        "`\"1st 08:00\"` (monthly). An agent whose limits are too narrow for its new job is widened to fit it.",
-        "- `edit-job`: job, and label?, icon?, prompt?, instructions? (each replaces the whole text: read `prompt.md` and "
+        "`\"1st 08:00\"` (monthly). Its times follow me when I travel; timezone (`\"Europe/Rome\"`) is only for a job tied to one place, such as a "
+        "city's weather: its times and its date stay there. An agent whose limits are too narrow for its new job is widened to fit it.",
+        "- `edit-job`: job, and label?, icon?, timezone? (empty: mine), prompt?, instructions? (each replaces the whole text: read `prompt.md` and "
         f"`instructions.md` in `{jobs.JOBS}/<job>/` first). Its times are the ⏰ line below.",
         "- `move-job`: job, agent. `pause-job`, `resume-job`, `delete-job`: job.",
         "`agent` and `job` are an id or a name; an agent made earlier in the block goes by its name. `access`: web, agents (helper "

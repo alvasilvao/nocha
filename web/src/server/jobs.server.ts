@@ -24,6 +24,8 @@ export type JobInfo = {
   /** Its times are kept but it doesn't run on them. */
   paused: boolean
   schedule: string[]
+  /** The time zone those are in; '' or not there: Nocha's. */
+  timezone?: string
   post: { kind: 'channel' | 'none' } | { kind: 'thread'; channel: string; under: string }
   template: string | null
   /** Its own model that counts now, all chosen for it, and whether its engine is its own (lib/jobs.py describe). */

@@ -369,6 +369,12 @@ class Tool(unittest.TestCase):
         self.assertEqual(jobs.load("t1").schedule, ["07:00"])  # kept
         self.assertEqual(agent("resume", "t1").returncode, 0)
         self.assertFalse(jobs.load("t1").paused)
+        self.assertEqual(agent("timezone", "t1", "Europe/Rome").returncode, 0)
+        self.assertEqual(jobs.load("t1").timezone, "Europe/Rome")
+        self.assertNotEqual(agent("timezone", "t1", "Mars/Olympus").returncode, 0)
+        self.assertEqual(jobs.load("t1").timezone, "Europe/Rome")
+        self.assertEqual(agent("timezone", "t1").returncode, 0)
+        self.assertEqual(jobs.load("t1").timezone, "")
         r = agent("schedule", "t1", "Mon..Fri 06:30", "Sat 09:00")
         self.assertEqual(json.loads(r.stdout), {"schedule": ["Mon..Fri 06:30", "Sat 09:00"]}, r.stderr)
         self.assertEqual(json.loads(agent("schedule", "t1").stdout), {"schedule": []})  # off

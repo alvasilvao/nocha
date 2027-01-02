@@ -124,7 +124,8 @@ The settings are in `.env` next to `compose.yml` (git-ignored). To change someth
 and Nocha starts again with it:
 - `NOCHA_SPACE` is the full path. The launcher records `NOCHA_SPACE_ID` to detect missing or replaced folders.
 - `NOCHA_UID`, `NOCHA_GID`: you. Nocha runs as you, so what it writes in your folders is yours.
-- `TZ`: this computer's time zone. Jobs run at its times (07:00 is yours, not UTC's).
+- `TZ`: this computer's time zone. Jobs run at its times (07:00 is yours, not UTC's), until another is chosen in
+  Settings → Profile (`timezone` in `nocha.toml`), which needs no restart.
 - Optional, by hand: `NOCHA_NAME`, what Nocha calls you until you choose a name in Settings → Profile.
 - `NOCHA_GIT_NAME`, `NOCHA_GIT_EMAIL`: from your git config. Nocha's commits in your vault are in your name.
 - Optional, by hand: `NOCHA_PORT` (8787), `NOCHA_CONTAINER` (`nocha`). A second Nocha on the same computer

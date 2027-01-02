@@ -40,8 +40,8 @@ import re
 from nocha_home import (  # noqa: F401
     AGENTS, any_model, article_folders, BIN, claude_model, CODE, daily_file, daily_files, DAILY_FORMAT, daily_id, daily_original, DAILY_REFUSED, daily_setup, DAILY_SETUP, default_model, DEFAULT_FOLDERS,
     default_instructions, DEFAULT_VOICE, ENGINES, env_value, conversation_rules, FOLDERS, git, HELP, how_nocha_works, how_notes_work,
-    instructions_files, JobError, JOBS, in_use, KEYS, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
-    SETTINGS, settings, STATE, TEMPLATES, toml_text, tomllib, VOICE, with_folders, with_model,
+    is_time_zone,    instructions_files, JobError, JOBS, in_use, KEYS, LOGS, model_that_counts, models_from, models_toml, NAME, NOTES, pi_model, PI_PROVIDERS, provider_of, REPLY, ROOT, runs_on,
+    SETTINGS, settings, STATE, TEMPLATES, toml_text, tomllib, use_time_zone, VOICE, with_folders, with_model,
 )
 from permissions import access, beyond, tool_rules, RULE_KEYS, Rules, rules_from, writable
 from agents import agent_exists, agent_of, all_agents, DEFAULT_AGENT, limits, load_agent, soul
@@ -69,7 +69,7 @@ def is_setup(name):
 
 # "channel": a channel of its own; "none": not posted.
 POSTS = ("channel", "none")
-TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "post", "template", "rules", "max_minutes", "engine", "model", "gather"}
+TOP_KEYS = {"label", "icon", "agent", "paused", "schedule", "timezone", "post", "template", "rules", "max_minutes", "engine", "model", "gather"}
 MAX_MINUTES = 20   # a run's default time limit; the unit's TimeoutStartSec=1h is the backstop
 
 
@@ -90,6 +90,7 @@ class Job:
     model: str = ""                  # its own, else its agent's, else the default ("": the engine's)
     models: tuple = ()               # those chosen for it, at most one that counts (nocha_home.runs_on)
     pinned: bool = False             # job.toml says its engine: it keeps to it whatever is in use
+    timezone: str = ""               # where its times and its runs' dates are; "": wherever I am (Settings → Profile)
     gather: str = ""                 # what its gather.py uses: "web" or "notes" ("": it has none)
 
     @property
@@ -153,6 +154,9 @@ def from_manifest(d, text):
     schedule = m.get("schedule", [])
     if not isinstance(schedule, list) or not all(isinstance(s, str) and s.strip() for s in schedule):
         raise JobError(f'{where}: schedule is a list of times, e.g. ["07:30"] ([] = off)')
+    timezone = m.get("timezone", "")
+    if "timezone" in m and not is_time_zone(timezone):
+        raise JobError(f'{where}: timezone is a time zone\'s name, e.g. "Europe/Rome" (left out: yours)')
     post = m.get("post", "channel")
     if post == "general":  # a channel several jobs shared (v0.4.0 to v0.5.2): its own now
         post = "channel"
@@ -204,7 +208,7 @@ def from_manifest(d, text):
                        f'one of {", ".join(PI_PROVIDERS)}')
     model = runs_on(own_engine, own, load_agent(agent).models)
     return Job(d.name, d, label, icon, [s.strip() for s in schedule], post, template, rules, max_minutes, agent, paused,
-               own_engine == "claude", model, own, own_engine == "pi", gather)
+               own_engine == "claude", model, own, own_engine == "pi", timezone, gather)
 
 
 def check_limits(job):
@@ -294,9 +298,10 @@ def with_key(text, key, value):
 
 
 def without_schedule(text):
-    """job.toml's settings without its schedule (bin/bot-reply: a reply may change only that)."""
+    """job.toml's settings without when it runs, its schedule and time zone (bin/bot-reply: a reply may change only that)."""
     m = tomllib.loads(text)
     m.pop("schedule", None)
+    m.pop("timezone", None)
     return m
 
 
@@ -305,7 +310,7 @@ def describe(job):
     allow, deny = tool_rules(job)
     return {
         "name": job.name, "label": job.label, "icon": job.icon, "channelName": job.channel_name,
-        "agent": agent_of(job).id, "paused": job.paused, "schedule": job.schedule, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,
+        "agent": agent_of(job).id, "paused": job.paused, "schedule": job.schedule, "timezone": job.timezone, "post": job.post, "template": job.template, "maxMinutes": job.max_minutes,
         # Its own model that counts now ("": its agent's or the default), all chosen for it, and whether its engine is its own.
         "model": job.model if job.model in job.models else "", "models": job.models, "pinned": job.pinned,
         "rules": dataclasses.asdict(job.rules), "gather": job.gather,

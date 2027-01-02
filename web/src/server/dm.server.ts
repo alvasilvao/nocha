@@ -74,7 +74,7 @@ export type AgentIntro = {
   about: string
   default: boolean
   /** Its jobs, by name; when: its times as job.toml has them. */
-  jobs: { name: string; label: string; icon: string; paused: boolean; when: string[] }[]
+  jobs: { name: string; label: string; icon: string; paused: boolean; when: string[]; timezone?: string }[]
 }
 
 // The last answer for each agent: asking takes two commands, and its DM's page doesn't wait for them.
@@ -105,7 +105,7 @@ async function askIntro(id: string): Promise<AgentIntro | null> {
     default: agent.default,
     jobs: jobs
       .filter((j) => j.agent === id)
-      .map((j) => ({ name: j.name, label: j.label, icon: j.icon, paused: j.paused, when: j.schedule }))
+      .map((j) => ({ name: j.name, label: j.label, icon: j.icon, paused: j.paused, when: j.schedule, timezone: j.timezone }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   }
 }
@@ -152,7 +152,7 @@ export async function dmContext(channel: string, mention = false): Promise<strin
       "Your jobs: each runs on its schedule and posts on its own.",
     )
     for (const j of mine) {
-      const when = j.paused ? 'paused' : j.schedule.length ? j.schedule.join(', ') : 'not scheduled'
+      const when = j.paused ? 'paused' : j.schedule.length ? j.schedule.join(', ') + (j.timezone ? ` (always ${j.timezone} time)` : '') : 'not scheduled'
       lines.push('', `- ${j.icon} ${j.label} (job \`${j.name}\`): ${when}; ${where(j)}.`)
       const does = promptStart(j)
       if (does) lines.push(`  What it does: ${does.replace(/\n+/g, ' ')}`)

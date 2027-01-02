@@ -111,7 +111,7 @@ describe('the top of a DM', () => {
       id: 'tutor',
       about: 'Teaches me a little every morning.',
       default: false,
-      jobs: [{ name: 'italian', label: 'Italian', icon: '🇮🇹', paused: false, when: ['07:00'] }],
+      jobs: [{ name: 'italian', label: 'Italian', icon: '🇮🇹', paused: false, when: ['07:00'], timezone: '' }],
     })
     expect(await agentIntro('nocha')).toMatchObject({ default: true, jobs: [] })
   })

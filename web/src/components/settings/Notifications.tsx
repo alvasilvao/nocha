@@ -45,7 +45,7 @@ export function WhenToNotify({ settings, change }: SettingsProps) {
         onChange={(on) => change(on ? { quietFrom: '22:00', quietTo: '07:00' } : { quietFrom: '', quietTo: '' })}
       />
       {quiet && (
-        <Row label="Quiet from" hint="In Nocha computer’s time">
+        <Row label="Quiet from" hint="In your time zone (Settings → Profile)">
           <Select label="Quiet from" className="border" value={settings.quietFrom} onChange={(v) => change({ quietFrom: v })} options={times(settings.quietFrom)} />
           to
           <Select label="Quiet until" className="border" value={settings.quietTo} onChange={(v) => change({ quietTo: v })} options={times(settings.quietTo)} />

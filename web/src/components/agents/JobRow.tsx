@@ -17,7 +17,7 @@ import type { AgentCard, AgentJob } from '#/functions/agents'
 import { runJobNow } from '#/functions/commands'
 import { fromNow, whenAt } from '#/lib/dates'
 import { errorText } from '#/lib/errors'
-import { entryWords } from '#/lib/schedule-words'
+import { timesWords } from '#/lib/schedule-words'
 import { JOB_RESULT } from '#/lib/job-result'
 import { cn } from '#/lib/utils'
 import { channelLink } from '#/lib/channel-link'
@@ -90,7 +90,7 @@ export function JobRow({ j, agent, agents, now }: { j: AgentJob; agent: AgentCar
             <span className={cn('truncate font-medium', off && 'text-muted-foreground')}>
               {j.icon} {j.label}
             </span>
-            <span className="shrink-0 text-xs text-muted-foreground">{j.paused ? 'paused' : j.schedule.length ? j.schedule.map(entryWords).join(' · ') : 'off'}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{j.paused ? 'paused' : j.schedule.length ? timesWords(j.schedule, j.timezone) : 'off'}</span>
           </span>
           <span className="mt-0.5 flex flex-wrap gap-x-4 text-xs text-muted-foreground tabular-nums">
             <span>

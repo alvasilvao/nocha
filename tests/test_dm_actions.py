@@ -94,6 +94,16 @@ class DmActions(unittest.TestCase):
         self.assertIn("⚠️", report)  # the web with private notes: done, with the warning
         self.assertEqual(permissions.beyond(jobs.load("look").rules, agents.limits(agents.load_agent("tutor"))), [])
 
+    def test_a_job_tied_to_a_place_has_its_time_zone(self):
+        new = {"do": "new-job", "label": "Rome", "schedule": ["07:00"], "prompt": "The weather in Rome.", "timezone": "Europe/Rome"}
+        self.assertIn("07:00 (Europe/Rome)", self.do(new))
+        self.assertEqual(jobs.load("rome").timezone, "Europe/Rome")
+        self.assertIn("Changed the job", self.do({"do": "edit-job", "job": "rome", "timezone": ""}))
+        self.assertEqual(jobs.load("rome").timezone, "")
+        self.assertIn("isn't a time zone", self.do({"do": "edit-job", "job": "rome", "timezone": "Rome"}))
+        self.assertIn("isn't a time zone", self.do({**new, "label": "Other", "timezone": "Rome"}))
+        self.assertFalse((NOCHA / "jobs" / "other").exists())
+
     def test_a_job_from_a_template(self):
         report = self.do({"do": "new-job", "label": "Berlin", "schedule": ["07:00"], "template": "brief", "instructions": "Berlin."})
         self.assertIn("New job", report)

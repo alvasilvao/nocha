@@ -6,7 +6,8 @@ What it schedules:
 
 A job's times are the documented ones (docs/writing-a-job.md): "22:00", "07:30:00", "Mon,Thu 07:30",
 "Sat,Sun 09:00", "Mon..Fri 06:00", "1st 08:00" (that day of each month, 1st to 28th: every month has
-them). Anything else is refused (and said), never guessed. As
+them). They're in the time zone Nocha is in (Settings → Profile), or in the job's own (`timezone` in its job.toml:
+a city's weather, a sport's evening), which stays put when I move. Anything else is refused (and said), never guessed. As
 bin/job-schedule: at most MAX_TIMES times, runs at least MIN_GAP apart.
 
 A run missed while the scheduler was down or the machine asleep happens when it's back: once per job,
@@ -16,6 +17,7 @@ import dataclasses
 import datetime as dt
 import json
 import re
+import zoneinfo
 
 import jobs
 
@@ -31,11 +33,13 @@ class BadSchedule(ValueError):
 
 @dataclasses.dataclass(frozen=True)
 class At:
-    """A time of day, on some weekdays (0 = Monday), or on one day of each month (`date`)."""
+    """A time of day, on some weekdays (0 = Monday), or on one day of each month (`date`).
+    zone: the time zone that's in ("": the one Nocha is in)."""
     days: frozenset
     hour: int
     minute: int
     date: int | None = None
+    zone: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -110,6 +114,13 @@ def parse(text):
 
 def occurrences(at, start, end):
     """The datetimes of `at` in (start, end], local time, naive."""
+    if at.zone:
+        there = zoneinfo.ZoneInfo(at.zone)
+        a, b = (t.astimezone(there).replace(tzinfo=None) for t in (start, end))
+        # A minute more on each side: compared again here, as the clocks may change in between.
+        found = occurrences(dataclasses.replace(at, zone=""), a - dt.timedelta(minutes=1), b + dt.timedelta(minutes=1))
+        here = (t.replace(tzinfo=there).astimezone().replace(tzinfo=None) for t in found)
+        return [t for t in here if start < t <= end]
     out = []
     day = start.date()
     while day <= end.date():
@@ -121,8 +132,8 @@ def occurrences(at, start, end):
     return out
 
 
-def check(entries):
-    """A job's schedule → its At's. Raises BadSchedule (too many, too close)."""
+def check(entries, zone=""):
+    """A job's schedule (and its own time zone) → its At's. Raises BadSchedule (too many, too close)."""
     ats = tuple(parse(e) for e in entries)
     if len(ats) > MAX_TIMES:
         raise BadSchedule(f"at most {MAX_TIMES} times")
@@ -133,7 +144,7 @@ def check(entries):
     for a, b in zip(runs, runs[1:]):
         if b - a < MIN_GAP:
             raise BadSchedule(f"runs at least an hour apart ({a:%a %H:%M} and {b:%H:%M} are closer)")
-    return ats
+    return tuple(dataclasses.replace(a, zone=zone) for a in ats)
 
 
 def job_tasks():
@@ -144,7 +155,7 @@ def job_tasks():
             continue
         try:
             job = jobs.load(d)
-            ats = check(job.schedule)
+            ats = check(job.schedule, job.timezone)
         except (jobs.JobError, BadSchedule, ValueError, OSError) as e:
             bad[d.name] = str(e)
             continue
@@ -215,12 +226,14 @@ def describe(task):
             if w.date:
                 days = ordinal(w.date)
             parts.append(f"{days} {w.hour:02d}:{w.minute:02d}")
-    return " · ".join(parts)
+    zone = next((w.zone for w in task.when if isinstance(w, At) and w.zone), "")
+    return " · ".join(parts) + (f" ({zone})" if zone else "")
 
 
 class State:
     """state/scheduler/state.json: when it last looked (tick), and when each task last
-    ran."""
+    ran: what the clock said, and the moment too (`at`, `tick_at`: epoch seconds). When I go to another time zone, the
+    clock is what counts for what follows me (07:00 is done for today), and the moment for what has its own zone."""
 
     def __init__(self, path):
         self.path = path
@@ -231,11 +244,28 @@ class State:
         self.last = {k: dt.datetime.fromisoformat(v) for k, v in raw.get("last", {}).items()}
         self.tick = dt.datetime.fromisoformat(raw["tick"]) if raw.get("tick") else None
         self.started = dt.datetime.fromisoformat(raw["started"]) if raw.get("started") else None
+        self.at = {k: v for k, v in raw.get("at", {}).items() if k in self.last}
+        self.tick_at = raw.get("tick_at")
+
+    def ran(self, name, now):
+        self.last[name], self.at[name] = now, now.timestamp()
+
+    def looked(self, now):
+        self.tick, self.tick_at = now, now.timestamp()
+
+    def seen(self, task):
+        """When it last looked, and when the task last ran, as `due` compares them with the clock now."""
+        tick, last = self.tick, self.last.get(task.name)
+        if any(isinstance(w, At) and w.zone for w in task.when):
+            tick = dt.datetime.fromtimestamp(self.tick_at) if self.tick_at else tick
+            last = dt.datetime.fromtimestamp(self.at[task.name]) if task.name in self.at else last
+        return tick, last
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps({"tick": self.tick.isoformat() if self.tick else None,
                                    "started": self.started.isoformat() if self.started else None,
+                                   "tick_at": self.tick_at, "at": self.at,
                                    "last": {k: v.isoformat() for k, v in self.last.items()}}, indent=1))
         tmp.replace(self.path)

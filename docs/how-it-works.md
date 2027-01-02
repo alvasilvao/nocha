@@ -15,7 +15,8 @@ Conventions:
     and the choices kept there (`keep_state` in `bin/nocha-backup`).
   - `logs/`: transcripts and run logs (gitignored).
   - `nocha.toml`: this install's settings: `notes`, the notes vault (`/notes` in the container), `hosts`, the
-    names of your own Nocha answers to, `reply`, what answers replies in threads (default
+    names of your own Nocha answers to, `timezone`, the time zone jobs run in and the calendar is in (Settings → Profile
+    writes it, and it's used at once; without it, the install's `TZ`), `reply`, what answers replies in threads (default
     `bin/nocha-reply`; `""` for a plain inbox), and `[folders]`, the vault's folders with a meaning
     (daily notes, their template, jobs' channels, your DM with Nocha; [install](install.md#how-the-folders-connect)). What threads and DMs may
     change in the notes is in `[conversations]`.

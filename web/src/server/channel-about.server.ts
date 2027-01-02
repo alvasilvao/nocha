@@ -138,6 +138,9 @@ function channelJobs(all: JobInfo[], channelId: string) {
   return out
 }
 
+/** Its times, and the time zone they're in when it has its own. */
+const whenOf = (j: JobInfo) => (j.timezone && j.schedule.length ? [...j.schedule.slice(0, -1), `${j.schedule.at(-1)} (${j.timezone})`] : j.schedule)
+
 /** Next and last run of these jobs, from one bin/nocha-runs call (no logs: those are the Schedule page's). */
 async function jobTimers(jobs: string[], schedules: Map<string, string[]>) {
   const out = new Map<string, NonNullable<ChannelJob['timer']>>()
@@ -176,14 +179,14 @@ async function askAbout(channelId: string): Promise<ChannelAbout | null> {
   if (agentOfDm(channelId) !== null) return { kind: 'agent', folder: row.folder, jobs: [], vaultRules }
   const found = channelJobs((await jobsToShow()).jobs, channelId)
   const names = [...new Set(found.map((f) => f.job.name))]
-  const timers = await jobTimers(names, new Map(found.map((f) => [f.job.name, f.job.schedule])))
+  const timers = await jobTimers(names, new Map(found.map((f) => [f.job.name, whenOf(f.job)])))
   const jobs = found.map(({ job, how, under }): ChannelJob => ({
     job: job.name,
     label: `${job.icon} ${job.label}`,
     how,
     under,
     timer:
-      timers.get(job.name) ?? (job.schedule.length ? { when: job.schedule, next: null, last: null, result: 'never', enabled: false } : null),
+      timers.get(job.name) ?? (job.schedule.length ? { when: whenOf(job), next: null, last: null, result: 'never', enabled: false } : null),
     runRules: describeJobRules(job.rules),
     replyFiles: job.editable,
   }))

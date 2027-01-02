@@ -106,7 +106,7 @@ class DmJobs(unittest.TestCase):
         before = reply_changes.snapshot(d, work, editable)
         (d / "job.toml").write_text(toml("Swedish", "tutor").replace('write = ["job:data"]', 'write = ["job:data"]\nshell = true'))
         report = "\n".join(reply_changes.settle("swedish", d, before, editable, 7, work, None, where="a Nocha DM", only=editable))
-        self.assertIn("only its `schedule` may change", report)
+        self.assertIn("only its `schedule` and `timezone` may change", report)
         self.assertNotIn("shell", (d / "job.toml").read_text())
 
 

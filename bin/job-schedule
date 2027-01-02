@@ -24,7 +24,8 @@ import scheduler  # noqa: E402
 
 
 def one(job):
-    ats = scheduler.check(jobs.load(job).schedule)
+    j = jobs.load(job)
+    ats = scheduler.check(j.schedule, j.timezone)
     if not ats:
         return "off (runs only when started by hand)"
     t = scheduler.Task(job, [], ats, job=job)

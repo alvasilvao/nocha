@@ -12,5 +12,8 @@ PREPARE=$("$ROOT/bin/job-config" "$JOB" --file prepare) || { echo "$JOB has no p
 export NOCHA_HOME="$("$ROOT/bin/nocha-config" home)"
 export NOTES_DIR="${NOTES_DIR:-$("$ROOT/bin/nocha-config" notes)}"
 export JOB_NAME="$JOB" JOB_DIR="$NOCHA_HOME/jobs/$JOB" NOCHA_CODE="$ROOT"
+# A job with a time zone of its own: its dates and times are there, in everything this runs (lib/nocha_home.py).
+zone=$("$ROOT/bin/job-config" "$JOB" --timezone) || zone=""
+if [[ -n "$zone" ]]; then export TZ="$zone" NOCHA_JOB_TIMEZONE="$zone"; fi
 cd "$JOB_DIR"
 exec python3 "$ROOT/lib/prepare.py" "$JOB" "$PREPARE" "$@"

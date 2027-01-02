@@ -64,7 +64,7 @@ def list_runs(ids=(), log=False):
             continue
         try:
             job = jobs.load(d)
-            ats = scheduler.check(job.schedule)
+            ats = scheduler.check(job.schedule, job.timezone)
         except (jobs.JobError, scheduler.BadSchedule, ValueError, OSError):
             continue
         times = scheduler.describe(scheduler.Task(job.name, [], ats, job=job.name)) if ats else ""

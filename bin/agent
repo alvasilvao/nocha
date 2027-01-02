@@ -23,6 +23,7 @@ job reader (lib/jobs.py) and committed in the data folder, as a thread's change 
     agent move <job> <agent>            the job to another agent
     agent pause <job> | resume <job>    keeps its times; a paused job doesn't run on them
     agent schedule <job> [TIME...]      its times (job.toml's schedule; none: off), checked as bin/job-schedule does
+    agent timezone <job> [NAME]         the time zone its times are in, whatever mine is (none: mine)
 
     agent job-edit <job> [--label TEXT] [--icon EMOJI] [--instructions TEXT] [--prompt TEXT] [--model NAME]
                                         the job's name, icon, model (as an agent's), instructions.md and prompt.md. A study topic keeps its name: its topic note has it
@@ -576,6 +577,12 @@ def main(argv):
         job = change_job(name, "schedule", value, lambda x: x.schedule == times,
                          f"schedule {' · '.join(times) or 'off'}")
         print(json.dumps({"schedule": job.schedule}))
+        return 0
+    if cmd == "timezone" and len(args) in (1, 2):
+        zone = args[1].strip() if len(args) == 2 else ""
+        if zone and not jobs.is_time_zone(zone):
+            raise Refused(f"{zone} isn't a time zone's name, like Europe/Rome")
+        change_job(args[0], "timezone", jobs.toml_text(zone) if zone else None, lambda x: x.timezone == zone, f"time zone: {zone or 'mine'}")
         return 0
     print(__doc__.strip(), file=sys.stderr)
     return 2

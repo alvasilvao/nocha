@@ -136,7 +136,7 @@ def settle(job, job_dir, before, editable, thread_id, work=(), scripts=None, whe
     if manifest in changed:  # only its schedule may change: a reply can't widen its own rules
         try:
             same = jobs.without_schedule(before[manifest].decode()) == jobs.without_schedule(manifest.read_text())
-            why = "only its `schedule` may change from a thread"
+            why = "only its `schedule` and `timezone` may change from a thread"
         except (ValueError, UnicodeDecodeError) as e:
             same, why = False, f"it no longer reads as TOML ({e})"
         if not same:

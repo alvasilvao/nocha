@@ -17,7 +17,8 @@ EDITABLE = {
     "instructions.md": "my standing instructions for this job, added to its prompt on every run: "
                        "write them here, as a short list; keep the HTML comment at the top",
     "job.toml": "your settings: change only its `schedule` line, when you run (`[\"22:00\"]`, "
-                "`[\"Mon,Thu 07:30\"]`; at most 24 runs a day, at least an hour apart; `[]` pauses the job). "
+                "`[\"Mon,Thu 07:30\"]`; at most 24 runs a day, at least an hour apart; `[]` pauses the job), and "
+                "`timezone = \"Europe/Rome\"`, above the first [table], when those times are to stay in one place while I travel. "
                 "Any other change in it is undone: your rules aren't yours to change",
 }
 AGENT = "claude"  # spec.agent of a question in a DM: answered in the notes vault (not a channel)

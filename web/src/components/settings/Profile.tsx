@@ -1,5 +1,6 @@
-// Settings → Profile: the name and emoji on my posts.
+// Settings → Profile: the name and emoji on my posts, and my time zone.
 import { Body, Group, Row, Section } from '#/components/settings/parts'
+import { TimeZone } from '#/components/settings/TimeZone'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '#/components/ui/button'
@@ -13,7 +14,7 @@ const QUICK_EMOJI = ['🙂', '😎', '🧗', '🦊', '🐻', '🌵', '🔥', '�
 
 /** `unchosen`: no name chosen yet (Finish setting up), so its box starts empty; `next`: the way on.
  * My name and avatar on my posts; saving renames my earlier posts too (functions/settings.ts updateSettings). */
-export function Profile({ settings, change, className, unchosen = false, next }: SettingsProps & { className?: string; unchosen?: boolean; next?: ReactNode }) {
+export function Profile({ settings, change, className, zone, unchosen = false, next }: SettingsProps & { className?: string; zone?: string; unchosen?: boolean; next?: ReactNode }) {
   const [name, setName] = useState(unchosen ? '' : settings.name)
   const [emoji, setEmoji] = useState(settings.emoji)
   const save = async (patch: Partial<Settings>) => {
@@ -59,6 +60,7 @@ export function Profile({ settings, change, className, unchosen = false, next }:
           Save
         </Button>
       )}
+      {zone && <TimeZone zone={zone} />}
       {next}
     </Section>
   )

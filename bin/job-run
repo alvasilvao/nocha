@@ -50,6 +50,9 @@ PREPARE=$("$ROOT/bin/job-config" "$JOB" --file prepare) || PREPARE=""
 mkdir -p "$JOB_DIR/data" "$NOCHA_HOME/logs"
 # What a job's scripts (prepare, after) get: which job they're for, and where the code is (lib/).
 export JOB_DIR JOB_NAME="$JOB" NOCHA_CODE="$ROOT"
+# A job with a time zone of its own: its dates and times are there, in everything this runs (lib/nocha_home.py).
+zone=$("$ROOT/bin/job-config" "$JOB" --timezone) || zone=""
+if [[ -n "$zone" ]]; then export TZ="$zone" NOCHA_JOB_TIMEZONE="$zone"; fi
 
 dow=$(date +%u)
 context_file=$(mktemp "${TMPDIR:-/tmp}/job-run-$JOB.XXXXXX.ctx")

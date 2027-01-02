@@ -31,7 +31,7 @@ export type Style = (typeof STYLES)[number]['id']
 export type Palette = (typeof PALETTES)[number]['id']
 export type Mode = (typeof MODES)[number]['id']
 /**
- * quietFrom/quietTo: quiet hours for notifications, "HH:MM" in Nocha machine's time, or '' when
+ * quietFrom/quietTo: quiet hours for notifications, "HH:MM" in Nocha's time zone, or '' when
  * off. They may cross midnight (22:00 to 07:00).
  */
 /**

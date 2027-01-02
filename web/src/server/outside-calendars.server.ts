@@ -46,6 +46,9 @@ const g = globalThis as unknown as {
 }
 const state = (g.__nochaCalendars ??= { failed: new Map(), running: new Map(), parsed: new Map() })
 
+/** The files are read again: times without a zone of their own are on Nocha's clock, which changed. */
+export const forgetParsed = () => state.parsed.clear()
+
 const file = (id: string) => path.join(DIR(), `${id}.ics`)
 const readAt = (id: string) => {
   try {

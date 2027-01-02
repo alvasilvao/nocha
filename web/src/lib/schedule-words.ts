@@ -77,3 +77,6 @@ export function entryWords(entry: string): string {
   const days = e === s.time ? 'every day' : e.split(' ')[0].replace('..', '–').replace(/,/g, ', ')
   return `${days} at ${s.time}`
 }
+
+/** A job's times in words, with the place they're in when it has its own: "every day at 07:00 (Rome time)". */
+export const timesWords = (times: string[], timezone = '') => times.map(entryWords).join(' · ') + (timezone ? ` (${timezone.split('/').at(-1)!.replaceAll('_', ' ')} time)` : '')

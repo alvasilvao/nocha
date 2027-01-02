@@ -321,7 +321,7 @@ class Settle(unittest.TestCase):
 
     def test_a_reply_cant_widen_its_own_rules(self):
         (self.d / "job.toml").write_text(TOML.replace('read = ["job"]', 'read = ["job"]\nshell = true'))
-        self.assertIn("only its `schedule` may change from a thread", self.settle())
+        self.assertIn("only its `schedule` and `timezone` may change from a thread", self.settle())
         self.assertEqual((self.d / "job.toml").read_text(), TOML)
 
     def test_a_broken_job_toml_is_put_back(self):

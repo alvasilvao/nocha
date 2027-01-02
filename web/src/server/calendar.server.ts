@@ -223,6 +223,9 @@ const SCHEDULE_TTL_MS = 10 * 60_000
 const AHEAD_MS = 400 * 86_400_000
 const cache = globalThis as unknown as { __calJobs?: { at: number; runs: { job: string; at: number }[] } }
 
+/** They're asked for again: their times, or the clock, changed. */
+export const forgetPlannedRuns = () => void (cache.__calJobs = undefined)
+
 async function scheduledRuns(): Promise<{ job: string; at: number }[]> {
   if (cache.__calJobs && Date.now() - cache.__calJobs.at < SCHEDULE_TTL_MS) return cache.__calJobs.runs
   let runs: { job: string; at: number }[] = []

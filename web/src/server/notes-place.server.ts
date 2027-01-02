@@ -177,12 +177,41 @@ export function withFolders(text: string, set: Record<string, string>, table = '
   return lines.join('\n')
 }
 
-/** Who turns speech into text, kept in nocha.toml's [voice] and used at once. */
-export function keepVoiceProvider(id: string) {
+/** nocha.toml written whole or not at all, its permissions kept. */
+function writeToml(text: string) {
   const tmp = `${TOML}.${process.pid}.tmp`
   const mode = fs.existsSync(TOML) ? fs.statSync(TOML).mode & 0o777 : 0o600
-  fs.writeFileSync(tmp, withFolders(readToml(), { provider: id }, 'voice'), { mode })
+  fs.writeFileSync(tmp, text, { mode })
   fs.renameSync(tmp, TOML)
+}
+
+/** nocha.toml's text with this on top, outside any table, the rest as it was. */
+export function withTop(text: string, key: string, value: string) {
+  const lines = text.split('\n')
+  const line = `${key} = ${toml(value)}`
+  const table = lines.findIndex((l) => /^\s*\[/.test(l))
+  const had = lines.findIndex((l, i) => (table < 0 || i < table) && new RegExp(`^\\s*${key}\\s*=`).test(l))
+  if (had < 0) lines.unshift(line)
+  else lines[had] = line
+  return lines.join('\n')
+}
+
+/** The time zone, kept in nocha.toml: put back if lib/nocha_home.py refuses it. */
+export function keepTimeZone(zone: string) {
+  const was = readToml()
+  writeToml(withTop(was, 'timezone', zone))
+  try {
+    checkConfig()
+  } catch (e) {
+    writeToml(was)
+    console.error('time zone:', e)
+    throw new Error(`Nocha doesn’t know the time zone ${zone}`, { cause: e })
+  }
+}
+
+/** Who turns speech into text, kept in nocha.toml's [voice] and used at once. */
+export function keepVoiceProvider(id: string) {
+  writeToml(withFolders(readToml(), { provider: id }, 'voice'))
   setVoiceProvider(id)
 }
 

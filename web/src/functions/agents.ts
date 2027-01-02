@@ -90,11 +90,12 @@ export const setJobPaused = createServerFn({ method: 'POST' })
   .handler(({ data }) => pauseJob(data.job, data.paused))
 
 export const setJobSchedule = createServerFn({ method: 'POST' })
-  .validator((x: { job: string; times: string[] }) => ({
+  .validator((x: { job: string; times: string[]; timezone?: string }) => ({
     job: id(x?.job, 'a job'),
     times: (Array.isArray(x?.times) ? x.times : []).map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, MAX_TIMES),
+    timezone: x?.timezone === undefined ? undefined : String(x.timezone).trim().replace(/^-+/, '').slice(0, 100),
   }))
-  .handler(({ data }) => scheduleJob(data.job, data.times))
+  .handler(({ data }) => scheduleJob(data.job, data.times, data.timezone))
 
 export const changeJob = createServerFn({ method: 'POST' })
   .validator((x: { job: string; fields: JobFields }) => {

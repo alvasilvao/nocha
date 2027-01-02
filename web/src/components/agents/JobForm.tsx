@@ -1,15 +1,17 @@
 // What can be changed in a job: its name, model and instructions (JobForm), its times (TimesForm).
 import { Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { ModelSelect } from '#/components/ModelSelect'
 import { useChange } from '#/components/agents/use-change'
 import { Button } from '#/components/ui/button'
+import { SearchSelect } from '#/components/ui/search-select'
 import { changeJob, setJobSchedule } from '#/functions/agents'
 import type { AgentJob } from '#/functions/agents'
 import { getTimerDetail } from '#/functions/schedule'
 import { errorText } from '#/lib/errors'
-import { MAX_TIMES, entryWords } from '#/lib/schedule-words'
+import { MAX_TIMES, entryWords, timesWords } from '#/lib/schedule-words'
+import { zoneOptions } from '#/lib/time-zones'
 import { cn } from '#/lib/utils'
 
 /** A job's name, icon, model, standing instructions and, when it's its own, its prompt. What it may do isn't
@@ -85,9 +87,14 @@ export function JobForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
 /** A job's times (at most MAX_TIMES, an hour apart: bin/agent checks them as the scheduler reads them). */
 export function TimesForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
   const [times, setTimes] = useState<string[]>(j.schedule.length ? j.schedule : ['07:00'])
+  const own = j.timezone ?? ''
+  const [timezone, setTimezone] = useState(own)
+  const zones = useMemo(() => [{ value: '', label: 'Yours, wherever you are' }, ...zoneOptions(own)], [own])
   const { busy, change } = useChange()
   const save = async () => {
-    const ok = await change(() => setJobSchedule({ data: { job: j.name, times } }), `${j.label}: ${times.filter((t) => t.trim()).map(entryWords).join(' · ') || 'off'}`)
+    const kept = times.filter((t) => t.trim())
+    const data = { job: j.name, times, ...(timezone === own ? {} : { timezone }) }
+    const ok = await change(() => setJobSchedule({ data }), `${j.label}: ${kept.length ? timesWords(kept, timezone) : 'off'}`)
     if (ok) onDone()
   }
   return (
@@ -109,6 +116,11 @@ export function TimesForm({ j, onDone }: { j: AgentJob; onDone: () => void }) {
           {t.trim() && <span className="text-muted-foreground">{entryWords(t.trim())}</span>}
         </div>
       ))}
+      <div className="flex flex-wrap items-center gap-x-2">
+        <span>Time zone</span>
+        <SearchSelect label="Time zone" className="h-7 border bg-card text-xs" value={timezone} disabled={busy} onChange={setTimezone} options={zones} />
+        {timezone && <span className="text-muted-foreground">Its times and dates stay there when you move.</span>}
+      </div>
       <div className="flex gap-2">
         {times.length < MAX_TIMES && (
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setTimes([...times, '07:00'])}>

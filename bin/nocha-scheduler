@@ -201,7 +201,7 @@ def look(state, now, started, refused):
         return bool(lim) and now.timestamp() < lim["until"]
 
     for t in all_tasks:
-        why = scheduler.due(t, now, state.tick, state.last.get(t.name), started)
+        why = scheduler.due(t, now, *state.seen(t), started)
         if not why:
             continue
         if t.job:
@@ -210,16 +210,16 @@ def look(state, now, started, refused):
                 if t.name not in held:
                     say(f"holding {t.name} ({why}): {called(provider)} isn't signed in")
                     held[t.name] = now
-                state.last[t.name] = now
+                state.ran(t.name, now)
                 continue
             if limited(provider):
                 say(f"holding {t.name} ({why}): {limits.whose(provider)} usage limit is reached")
                 limits.hold(provider, job=t.name)
-                state.last[t.name] = now
+                state.ran(t.name, now)
                 continue
         if start(t):
             say(f"started {t.name} ({why})")
-            state.last[t.name] = now
+            state.ran(t.name, now)
             began.add(t.name)
             held.pop(t.name, None)  # once per job: this run is the held one too
     if held:
@@ -245,7 +245,7 @@ def look(state, now, started, refused):
         save_held(held)
     for provider in limits.known():
         at_limit(now, by_name, ok, provider, began)
-    state.tick = now
+    state.looked(now)
     state.save()
     return bad
 
@@ -266,6 +266,12 @@ def loop(once=None):
     while not stop:
         now = dt.datetime.now().replace(microsecond=0)
         try:
+            if jobs.use_time_zone():
+                # Another time zone was chosen. Its times are local ones, so the clock just jumped: what ran isn't run
+                # again (going west), what was jumped over runs now (going east), and "since it started" is from now.
+                now = dt.datetime.now().replace(microsecond=0)
+                state.started = started = now
+                say(f"time zone: {os.environ['TZ']}")
             refused = look(state, now, started, refused)
         except Exception as e:  # noqa: BLE001: one bad look mustn't end it
             say(f"look failed: {e!r}")

@@ -23,7 +23,7 @@ import { TidyTodosChoice } from '#/components/settings/TidyTodosChoice'
 import { Welcome } from '#/components/settings/Welcome'
 import { useSettings } from '#/components/settings/use-settings'
 import { getPushConfig } from '#/functions/push'
-import { getSettings } from '#/functions/settings'
+import { getSettings, getTimeZone } from '#/functions/settings'
 import { getNochaVersion } from '#/functions/version'
 import { getVoiceUsage } from '#/functions/voice'
 import { isSettingsSection } from '#/lib/settings'
@@ -41,13 +41,14 @@ export const Route = createFileRoute('/settings/{-$section}')({
     if (params.section !== undefined && !isSettingsSection(params.section)) throw notFound()
   },
   loader: async () => {
-    const [settings, voice, push, version] = await Promise.all([
+    const [settings, voice, push, version, zone] = await Promise.all([
       getSettings(),
       getVoiceUsage(),
       getPushConfig(),
       getNochaVersion(),
+      getTimeZone(),
     ])
-    return { settings, voice, push, version }
+    return { settings, voice, push, version, zone }
   },
   head: ({ params }) => ({ meta: [{ title: `${titleOf(params.section)} · Nocha` }] }),
   component: SettingsPage,
@@ -55,7 +56,7 @@ export const Route = createFileRoute('/settings/{-$section}')({
 
 function SettingsPage() {
   const router = useRouter()
-  const { settings: initial, voice, push, version } = Route.useLoaderData()
+  const { settings: initial, voice, push, version, zone } = Route.useLoaderData()
   // beforeLoad has let only a section's name through.
   const section = Route.useParams().section as SettingsSection | undefined
   const { settings, change } = useSettings(initial)
@@ -70,7 +71,7 @@ function SettingsPage() {
       <PaneHeader title={titleOf(section)} icon={section === 'welcome' ? <Lightbulb /> : <Settings />} />
       <div className="page-column px-4 py-6 md:px-8">
         {!section && <SectionList />}
-        <Profile settings={settings} change={change} className={shows('profile')} unchosen={unchosen} next={<SetupNext after="profile" />} />
+        <Profile settings={settings} change={change} className={shows('profile')} zone={zone} unchosen={unchosen} next={<SetupNext after="profile" />} />
 
         <Appearance settings={settings} change={change} className={shows('appearance')} />
 

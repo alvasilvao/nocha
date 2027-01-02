@@ -8,6 +8,7 @@ import { fireSavedReminders } from '#/server/later.server'
 import { fireDue } from '#/server/reminders.server'
 import { tidyIdle } from '#/server/tidy-todos.server'
 import { fireTodoAlerts } from '#/server/todo-alerts.server'
+import { startTimeZone } from '#/server/time-zone.server'
 import { watchUpdates } from '#/server/update.server'
 import { backfillTitles } from '#/server/link-titles.server'
 import { ensureAgentChannel, moveOldDmFolder } from '#/server/agent.server'
@@ -45,6 +46,8 @@ function prune() {
 }
 
 export default definePlugin(() => {
+  // First: what follows asks what day it is.
+  startTimeZone()
   // Before anything posts or syncs: the default agent's DM out of Claude/, its folder from before.
   try {
     moveOldDmFolder()

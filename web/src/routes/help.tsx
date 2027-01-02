@@ -626,6 +626,11 @@ const SECTIONS: Section[] = [
           signing in from the page (a link to open, then a code or key).
         </li>
         <li>
+          Somewhere else? <Link to="/settings/{-$section}" params={{ section: 'profile' }}>Settings → Profile</Link> has Nocha’s <b>time zone</b>, and offers this
+          device’s when it’s another. Jobs keep their times (07:00 is 07:00 there), and the calendar, your daily note and to-do reminders follow. A job about one place, such as a
+          city’s weather, can have its own: <b>Change times</b> on the Agents page.
+        </li>
+        <li>
           <b>Finish setting up</b>, on top of the home list, has what a new install still needs: your name, the AI’s sign-in, your first jobs and a first note (the install asked for your space), and, once those jobs are made, <b>When you want</b>:
           things to try and to add: a channel, a DM, your calendar, your phone, dictation. It goes away once everything is done or skipped: <b>✕</b> skips one of those,{' '}
           <b>Skip all</b> the lot (what you add is also here in <Link to="/settings/{-$section}">Settings</Link>). Until then, a tap on its heading folds it or opens it, on this device.

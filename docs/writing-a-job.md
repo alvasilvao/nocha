@@ -58,6 +58,8 @@ icon = "🌦"
 # paused = true                   # keeps its times, but doesn't run on them
 schedule = ["07:00"]              # times: "22:00", "Mon,Thu 07:30", "Mon..Fri 06:00", "Sat 09:00", "1st 08:00" (monthly)
                                   # [] = off. At most 24 a day, at least an hour apart.
+# timezone = "Europe/Rome"        # its times, and the date its runs go by, are there wherever you are; left out:
+                                  # the time zone in Settings → Profile
 post = "channel"                  # its result is a post in its channel
 # post = "none"                   # not posted (it only writes files: notes, data)
 # post = { thread = "daily", under = "{daily}/{date}" }   # its last words go in the thread of that
@@ -169,7 +171,7 @@ job's own `instructions.md`, which win where they differ) and `limits.toml` (the
 the same keys as `[rules]`; none: the web and the job's own folder). A job's `[rules]` must fit inside
 its agent's limits, or it doesn't run (docs/what-a-job-can-do.md, "An agent's limits"). Make and change
 them on the Agents page, or with `bin/nocha exec bin/agent` (`new`, `edit`, `delete`, `move <job> <agent>`,
-`pause`, `resume`, `schedule`, `needs`, `widen`); each change is checked and committed.
+`pause`, `resume`, `schedule`, `timezone`, `needs`, `widen`); each change is checked and committed.
 
 After changing `schedule` by hand, `bin/nocha exec bin/job-schedule <name>` checks it and gives the next run; the
 scheduler reads it again within a minute. Other changes need nothing: each run reads `job.toml` fresh.
