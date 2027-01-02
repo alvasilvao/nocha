@@ -15,6 +15,8 @@ a script kept from my notes never reaches one with the web). Where it can't be c
 What it keeps is saved once the whole run worked (keep): after a run that failed or waits for a usage limit, the
 next one finds the same things new.
 
+In a run, a script with the web that fails is tried again (RETRY_AFTER): a site may be down for a moment. A test is one try.
+
     lib/gather.py run <job>      prints what goes in the prompt. Exit 10: nothing to do today
     lib/gather.py keep <job>     saves what the last run's script kept
     lib/gather.py test <job>     runs it and prints what it printed; nothing is kept
@@ -38,7 +40,9 @@ import permissions  # noqa: E402
 FILE = jobs.GATHER
 SKIP = 10  # its exit code for "nothing to do today", as prepare's
 SECONDS = 60
+RETRY_AFTER = (60, 5 * 60)  # seconds; with the tries, well within bin/run-record's MARGIN
 MEMORY = 512 << 20
+TOO_LONG = f"it ran longer than {SECONDS} s"
 OUT_MAX = 100_000  # bytes printed: it all goes in the prompt
 KEPT_MAX, KEPT_FILES = 20 << 20, 200
 LOCK_WAIT = 35 * 60  # as bin/job-session's REPLY_WAIT
@@ -46,6 +50,10 @@ LOCK_WAIT = 35 * 60  # as bin/job-session's REPLY_WAIT
 
 class Failed(Exception):
     """It didn't work, and why, in words for me."""
+
+
+class MayPass(Failed):
+    """The script itself ended with an error or ran too long: with the web, it may work in a moment."""
 
 
 def settled(name):
@@ -146,11 +154,11 @@ def execute(job, text, uses, work):
         code, out, err, why = watched(cmd, work, env, (own, work))
         refused = "".join(f"\nRefused: {line}" for line in (proxy.refused if proxy else [])[:5])
         if why:
-            raise Failed(why + refused)
+            raise (MayPass if why == TOO_LONG else Failed)(why + refused)
         if code == SKIP:
             return None
         if code != 0:
-            raise Failed(f"it ended with an error (exit {code})\n{err.strip()[-1500:]}".strip() + refused)
+            raise MayPass(f"it ended with an error (exit {code})\n{err.strip()[-1500:]}".strip() + refused)
         if not out.strip():
             raise Failed(f"it printed nothing (with nothing new, it should exit {SKIP})" + refused)
         return out
@@ -201,7 +209,7 @@ def watched(cmd, cwd, env, folders):
             until = time.monotonic() + SECONDS
             while proc.poll() is None and not why:
                 if time.monotonic() > until:
-                    why.append(f"it ran longer than {SECONDS} s")
+                    why.append(TOO_LONG)
                 elif sum(started.alive().values()) > MEMORY:
                     why.append(f"it used more than {MEMORY >> 20} MB of memory")
                 elif size_of(folders) > 2 * KEPT_MAX:
@@ -241,6 +249,20 @@ def keep(job):
         after.rename(now)
 
 
+def run_for_job(name):
+    """A run's: (the job, what its script printed), tried again when it has the web. Read again each time: it may have been
+    changed meanwhile."""
+    for wait in (*RETRY_AFTER, None):
+        job, text = settled(name)
+        try:
+            return job, run(job, text, job.gather, save=True)
+        except MayPass as e:
+            if wait is None or job.gather != "web":
+                raise
+            print(f"{name}'s script ({FILE}): {e}\nTrying again in {wait} s.", file=sys.stderr, flush=True)
+        time.sleep(wait)
+
+
 def for_prompt(out):
     """What it printed, for the prompt: marked as data, between tags what's in it can't know. bin/job-run fills
     {{CALENDAR}} after this is in the prompt: one in here isn't a placeholder."""
@@ -258,8 +280,11 @@ def main(argv):
         if what == "keep":
             keep(jobs.load(name))
             return 0
-        job, text = settled(name)
-        out = run(job, text, job.gather, save=what == "run")
+        if what == "run":
+            job, out = run_for_job(name)
+        else:
+            job, text = settled(name)
+            out = run(job, text, job.gather, save=False)
         if out is None:
             if what == "run":
                 keep(job)  # nothing else of this run can fail

@@ -133,6 +133,27 @@ class Confined(unittest.TestCase):
         self.assertEqual(run(), "3")
         self.assertFalse((j.dir / "gather/web").exists())
 
+    def test_a_web_script_is_tried_again(self):
+        def go(uses, *ends):
+            job(uses=uses)
+            with mock.patch.object(gather, "execute", side_effect=ends) as tries, mock.patch.object(gather.time, "sleep") as sleep:
+                try:
+                    out = gather.run_for_job("gathers")[1]
+                except gather.Failed as e:
+                    out = str(e)
+            return out, tries.call_count, [c.args[0] for c in sleep.call_args_list]
+
+        down = gather.MayPass("503")
+        self.assertEqual(go("web", down, "sunny"), ("sunny", 2, [60]))
+        self.assertEqual(go("web", down, down, None), (None, 3, [60, 300]))
+        self.assertEqual(go("web", down, down, down), ("503", 3, [60, 300]))
+        self.assertEqual(go("web", gather.Failed("no web")), ("no web", 1, []))
+        self.assertEqual(go("notes", down), ("503", 1, []))
+        for text, kind in (("1/0", gather.MayPass), ("pass", gather.Failed)):
+            with self.assertRaises(gather.Failed) as e:
+                self.go(text)
+            self.assertIs(type(e.exception), kind)
+
     def test_only_plain_files_are_kept(self):
         secret = TMP / "secret"
         secret.write_text("hush")

@@ -256,7 +256,9 @@ at the end of a prompt without one), and exit 10 skips the run. Unlike `prepare`
 - It writes only files it keeps for next time, in the folder it starts in (`gather/web/` or `gather/notes/`). They're saved
   once the whole run has worked, so a run that failed finds the same things new.
 - It uses only Python's standard library, and has 60 seconds, 512 MB of memory and 100 KB to print.
-- When it fails, or prints nothing, the job doesn't run and ~alerts says why.
+- With the web, a script that ends with an error or runs too long is tried again after 1 minute, then after 5: a site may be
+  down for a moment.
+- When it still fails, or prints nothing, the job doesn't run and ~alerts says why.
 
 Ask Nocha in its DM for a job with one ("check this page every morning, and only tell me what's new"), or ask in a job's
 thread. You see all of the script, or what changes in it, and **Create job** or **Use script** makes exactly that. It's
