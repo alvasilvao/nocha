@@ -90,7 +90,7 @@ def say(msg):
 
 
 def alert_refused(job, why):
-    """A job that won't run (its job.toml doesn't read, or it's past its agent's limits), to ~alerts:
+    """A job that won't run (its job.toml, or its agent's files, don't read), to ~alerts:
     once a day per job and reason."""
     if os.environ.get("RUN_ALERT", "1") == "0":
         return

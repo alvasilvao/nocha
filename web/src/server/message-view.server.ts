@@ -84,7 +84,7 @@ export function savedState() {
 /**
  * Whether a message's pictures and link previews are fetched without a tap: one whose run had the web (meta.web,
  * from bin/job-session and bin/bot-reply, never from the run), which could have sent anything out itself, or
- * one I wrote here. Not a note of mine: jobs without the web write in those too.
+ * one I wrote here. Not a note of mine: agents write in those too.
  */
 export function loadsWeb(m: { author: string; note_id?: string | null; meta?: string | null }) {
   if (m.author === 'me') return !m.note_id

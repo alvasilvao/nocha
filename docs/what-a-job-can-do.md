@@ -22,7 +22,7 @@ job's post and in its jobs' runs. `lib/access.py` decides it, and the page in No
 Never your keys and sign-ins, Nocha's own files, the history of your notes, or the rest of your computer.
 
 **The risk you take with this:** a web page can hold text that tells an agent what to do, and an agent with your notes and the
-web could be told to send your notes out. It's told not to follow such text, but that's a request, not a lock. The history of your notes
+web could be told to send your notes out. It's told not to follow such text (`lib/every-run.md`, in every run), but that's a request, not a lock. The history of your notes
 undoes a change to them; nothing undoes what was sent.
 
 A few things are off until you write them in a file:

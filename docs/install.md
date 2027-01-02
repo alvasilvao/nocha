@@ -89,8 +89,7 @@ So no key of Nocha's is in the space. A key you wrote in a note or a job is wher
 - **Linux 5.13 or later with Landlock** (current Ubuntu, Debian, Fedora) where the container runs:
   every run is confined with it and refuses to start without it. Linux 6.7 or later also holds a run's
   network: it connects only to its own proxy, which lets it reach public addresses on ports 80 and 443
-  (`NOCHA_RUN_PORTS`), never this computer, the local network or the tailnet, so never Nocha; with
-  `web = false`, only the service of the AI you chose ([what a job can do](what-a-job-can-do.md)).
+  (`NOCHA_RUN_PORTS`), never this computer, the local network or the tailnet, so never Nocha ([what a job can do](what-a-job-can-do.md)).
 - **curl**, to install it, and **git** if you want the name on Nocha's commits taken from your git config. An amd64 computer with Linux, or a Mac (jobs run
   there, though it's less tried). On Linux on arm64, such as a Raspberry Pi, it's
   the same: it installs and starts, and jobs aren't tested yet.
@@ -351,7 +350,7 @@ somewhere safe or to take them to a new computer the same way. All optional:
     mean turning notifications on again on every phone. `VAPID_SUBJECT=mailto:you@example.com` is
     optional (push services may write to it).
   - **Limits**: `NOCHA_MEMORY_MB` (Nocha's own, 2048), `NOCHA_RUN_MEMORY` (a run's, in MB, 3072),
-    `NOCHA_RUN_PORTS` (what a run with `web = true` may reach, 80 and 443), `NOCHA_RUN_READ` (more folders
+    `NOCHA_RUN_PORTS` (ports on the web a run may reach, 80 and 443), `NOCHA_RUN_READ` (more folders
     runs may read: a tool installed elsewhere).
   - **Voice**: set in Settings → Voice, which writes the provider's key here: `MODEL_API_KEY` (Meta's Muse),
     `OPENAI_VOICE_KEY`, `GROQ_VOICE_KEY`, `ELEVENLABS_VOICE_KEY`, `MISTRAL_VOICE_KEY`,
@@ -503,7 +502,7 @@ Nocha keeps your notes, posts and conversations here, and its backups too. What 
 - **To the AI you chose** (OpenAI, Anthropic, GitHub, Moonshot AI for Kimi, xAI, OpenCode, Z.AI or OpenRouter, which passes
   it on to the model's maker): what a job or a reply works on, its prompt and the notes and pages it reads. With a
   local model, it goes to the server you gave instead.
-- **Web pages**: a job with `web = true` searches and reads the web. Nocha itself fetches the
+- **Web pages**: agents and their jobs search and read the web. Nocha itself fetches the
   pages you link in posts and notes, for their titles and previews (and YouTube's oEmbed for videos), and
   the articles you save to Read later.
 - **Web searches**: with a model that has no web search of its own, what a run searches for goes to

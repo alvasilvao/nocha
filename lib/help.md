@@ -108,7 +108,7 @@ In a reply box or the Ask Nocha box, start with `/` to pick a command (↑↓, T
 - To repeat one, pick **Repeat** in its editor or write `🔁 every week` (or `every 3 days`, `every month`, `every Monday`). Ticking it adds the next one above, counted from its 📅 day; end the rule with `when done` to count from the day you tick it.
 - Type a to-do on To-do and press Enter; the row under the box gives it a day, a time or a repeat, and one that starts with a time (`14:00 call the dentist`) has it already. ✕ or `Esc` drops it, and **Undo** takes back one just added. Or use `/todo` in a reply, say “task …” to the mic, or long-press a post and pick **Add to To-do**. Changes made offline go through when Nocha is back.
 - Long-press a to-do (right-click on a computer) to move it to today, tomorrow or next week, set its status, edit it, open its note or delete it. On the calendar's hours a held finger drags it; right-click there for its menu.
-- **Your own calendar** (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in [Settings → Calendar](/settings/calendar). A job sees today's titles and times only if it's allowed your calendar, as Morning is.
+- **Your own calendar** (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in [Settings → Calendar](/settings/calendar). Only jobs made to use it, like Morning, are given today's titles and times.
 - Calendar keys: D day, X 4 days, W week, M month, A agenda, T today, C new, G go to a date, J / K next and previous.
 
 ## Read later

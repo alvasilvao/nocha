@@ -40,16 +40,16 @@ When I ask, a DM may also change the agent's jobs as a thread under their posts 
 files (not scripts/), and nothing else of theirs; the same check after (settle), job by job.
 
 An agent I name with @ in any thread (spec.mention; spec.agent too): it answers that one reply, as itself,
-from a new conversation given the post and the thread so far (lib/mention-prompt.md). It has its
-own limits, as in its DM (access.mention): the web, the notes it reads and writes, its commands. It changes
+from a new conversation given the post and the thread so far (lib/mention-prompt.md). It reaches
+what it does in its DM (access.mention). It changes
 no jobs there. Its answer
 isn't the thread's conversation (no session kept), and who answers there anyway is told of it on my next
-reply, but not what it said if that one has the web and not all my notes (seen_history).
+reply.
 
 The default agent also does what the Agents and New job pages do, for any agent and job: makes, changes, moves,
 pauses and deletes them. It gets no files for this but the jobs' prompts, to read: it asks with a ```nocha block in its
 answer, and lib/dm_actions.py has bin/agent and bin/job-new do it, with their checks and commits. A shell, or
-commands past Nocha's own tools, it can't give: those are for the Agents page.
+commands past Nocha's own tools, it can't give: those are allowed by hand (limits.toml).
 It may change when any job runs the same way. It gets no file for this: its prompt lists the jobs' times (all_times_text), it asks with a line in its
 answer (`⏰ picks = ["06:10"]`), and set_times has `bin/agent schedule` do it, with its checks and commit.
 So no other agent's job is locked or writable while it answers.

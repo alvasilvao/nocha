@@ -101,7 +101,7 @@ export function CalendarSettings() {
 
       <Group
         title={list?.length ? 'Add another calendar' : 'Add a calendar'}
-        note="Read about every 15 minutes while you look at the calendar. The address stays on the computer Nocha runs on, and a job sees today’s titles and times only if it’s allowed your calendar, as Morning is."
+        note="Read about every 15 minutes while you look at the calendar. The address stays on the computer Nocha runs on, and of your jobs only those made to use it, like Morning, are given today’s titles and times."
       >
         <Body>
           <form onSubmit={add} className="space-y-3">

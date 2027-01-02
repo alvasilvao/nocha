@@ -32,8 +32,7 @@ export function placeHtml(asWritten: string, p: Place) {
   return `<a href="${escapeHtml(hrefOf(p))}" class="place-link" data-place="${escapeHtml(name)}">${escapeHtml(written(name))}</a>`
 }
 
-// Resolve only the current message. The runner checks the answering agent's or job's
-// live permissions before giving the model a path. Never send note contents here.
+// Resolve only the current message. The runner checks what can be read before giving the model a path. Never send note contents here.
 export function referencedProjects(text: string) {
   if (!text.includes('/:')) return undefined
   const refs = new Set<number>()

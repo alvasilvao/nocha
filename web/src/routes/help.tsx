@@ -408,7 +408,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <b>Your own calendar</b> (Google's, Outlook's, iCloud's) shows there too, read-only: add its iCal address in{' '}
-          <Link to="/settings/{-$section}" params={{ section: 'calendar' }}>Settings → Calendar</Link>. A job sees today's titles and times only if it's allowed your calendar, as Morning is.
+          <Link to="/settings/{-$section}" params={{ section: 'calendar' }}>Settings → Calendar</Link>. Only jobs made to use it, like Morning, are given today's titles and times.
         </li>
         <li>
           Calendar keys:{' '}

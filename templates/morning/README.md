@@ -2,7 +2,7 @@
 
 Your day, at 07:00: the weather if you name a city, today's events, what's due or overdue, what matters from your last notes, and now and then one loose end you may have forgotten.
 
-- No web. `calendar = true`: it's given today's event titles and times (Settings → Calendar); without a
+- `calendar = true`: it's given today's event titles and times (Settings → Calendar); without a
   calendar it works from the notes alone.
 - The weather is optional: a line `- City: Berlin` in the job's `instructions.md` (or ask for it in a thread;
   "Santiago, Chile" if there are several). `weather.py` gets it from Open-Meteo, without a key, and sends

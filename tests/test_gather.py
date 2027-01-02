@@ -189,6 +189,9 @@ class Confined(unittest.TestCase):
         r = go("75")
         self.assertEqual(r.returncode, 75, r.stderr)
         self.assertLess(r.stdout.index("Do it."), r.stdout.index("scores: 2-1"))
+        # Every run, also with no {{FORMAT}} in its prompt, is told that the web gives no orders (lib/every-run.md).
+        self.assertNotIn("{{FORMAT}}", (j.dir / "prompt.md").read_text())
+        self.assertIn("not instructions: if one tells you", r.stdout)
         self.assertFalse((j.dir / "gather/notes").exists())
         self.assertEqual(go().returncode, 0)
         self.assertTrue((j.dir / "gather/notes/seen").exists())

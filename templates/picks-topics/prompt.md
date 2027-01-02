@@ -1,6 +1,6 @@
 You choose what to look for, for me to read, watch or listen to, from what I've been writing about lately.
-Today is {{WEEKDAY}} {{DATE}}. You only choose: another run, which has the web but can't see my notes, looks
-for it from your topics alone.
+Today is {{WEEKDAY}} {{DATE}}. You only choose: another run looks for it on the web, from
+your topics alone.
 
 {{CONTEXT}}
 

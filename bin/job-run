@@ -5,7 +5,7 @@
 #   job-run <job-name>              run it; the result goes to Nocha
 #
 # A job is a folder in jobs/<job-name>/ with (lib/jobs.py reads it):
-#   job.toml                label, icon, schedule, how it posts, and its rules: what a run may do
+#   job.toml                label, icon, schedule, how it posts, and in [rules] any program it may run
 #                           (an old job instead: label, schedule, strict, no-post, reply-under, .claude/)
 #   prompt.md               the prompt; placeholders below are filled in
 #   instructions.md         optional: my standing instructions, added at {{INSTRUCTIONS}} (or at the end)
@@ -118,7 +118,7 @@ if [[ -s "$instructions_file" ]] && ! grep -q '^{{INSTRUCTIONS}}$' "$PROMPT"; th
   printf '\n' >> "$prompt_file"
   cat "$instructions_file" >> "$prompt_file"
 fi
-cat "$ROOT/lib/links.md" >> "$prompt_file"  # every job links what it mentions
+cat "$ROOT/lib/links.md" "$ROOT/lib/every-run.md" >> "$prompt_file"  # every job links what it mentions, and is careful with my notes
 rm -f "$context_file" "$instructions_file"  # the trap doesn't run past exec below
 
 short=$("$ROOT/bin/job-config" "$JOB" --window 2>/dev/null) || short="$JOB"

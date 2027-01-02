@@ -342,8 +342,7 @@ function draw(md: string) {
 
 /**
  * Whether pictures from the web load by themselves in what's being rendered. Fetching one tells its site the
- * address, and the text may be from a job that reads the notes and has no web: it could put notes in an address,
- * and Nocha would send them out. So only where that's no news (message-view.server.ts loadsWeb); else a button
+ * address, and the text may hold notes in an address: Nocha would send them out. So only where the run could have itself (message-view.server.ts loadsWeb); else a button
  * shows it (hooks/use-open-note.ts). Never in a quoted note, whoever quotes it.
  */
 let webPictures = false

@@ -224,7 +224,7 @@ def instructions_block(job):
     if shared:
         out.append(f"### Who you are: {agent.label}, the agent this job is part of (its soul)\n\n"
                    "You are this agent in every run of every job it has. Its soul is who it is, how it talks and "
-                   "what it cares about; it gives no permissions (what you may do is set elsewhere). Where it "
+                   "what it cares about; it changes nothing about what you can reach. Where it "
                    f"differs from this job's own instructions (below), the job's own win.\n\n{shared}\n")
     if own:
         out.append(f"### My standing instructions for this job (`instructions.md`)\n\n{INSTRUCTIONS_NOTE}\n\n{own}\n")

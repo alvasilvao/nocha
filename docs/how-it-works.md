@@ -52,23 +52,19 @@ links as `[▶ Watch — channel, 2:15](url)`, `[Backup — …](url)` or `[Deta
 
 A job is a folder, `jobs/<name>/` in the data folder, in one standard shape (`lib/jobs.py` reads it, `bin/job-config <name>`
 shows it):
-- `job.toml`: what it is, when it runs and what it may do:
+- `job.toml`: what it is and when it runs:
   ```toml
   label = "Football"
   icon = "⚽"
   schedule = ["07:30"]          # "07:30", "Mon,Thu 07:30", "Mon..Fri 07:00", "1st 08:00"; [] = off; at most 24 a day, an hour apart
   post = "channel"              # "none", or { thread = "daily", under = "{daily}/{date}" }: its last words go in that note's thread
 
-  [rules]                       # what a run may do: places job, job:<folder>, notes, notes:<folder>
-  web = true
-  agents = false                # helper agents
-  shell = false                 # any command, or only `commands` (a bin/ tool or a program)
-  read = ["job", "notes"]
-  write = ["job:data"]
-  commands = ["video-search"]
+  [rules]                       # optional, for what's past what every agent has
+  calendar = true               # today's events in its prompt
+  commands = ["cargo"]          # programs on PATH it may run
   ```
-  Every run follows its rules (nothing else, and nothing is asked) and **writes only to its
-  `write` places**: the operating system holds it there with Landlock, whatever it runs
+  Every run can use your notes, the web and your connectors, and **nothing else on the computer**: the operating
+  system holds it there with Landlock, whatever it runs
   (`lib/runner.py`, `landlocked`; [what a job can do](what-a-job-can-do.md)).
   `bin/job-schedule <name>` checks `schedule` and gives the next run; the scheduler reads `job.toml`
   every minute. Its threads can change `schedule`, never the rest.
@@ -164,7 +160,7 @@ messages and notes, post (`/api/post`), start jobs and use voice, which costs mo
   link rewriting, safe saves, trash, search), daily notes and to-dos. They run against a temporary
   notes folder and database, never your vault or the data folder's `state/nocha.db`.
 - The job runner's tests: `python3 -m unittest discover -s tests` from this folder (`tests/`, no
-  packages needed): reading `job.toml`, rules into permissions, the OS confinement (a real confined
+  packages needed): reading `job.toml`, what a run can reach, the OS confinement (a real confined
   run, with Landlock), what a thread reply may change, `bin/note`, writer sessions. A throwaway home,
   data folder and vault, never yours.
 - All of the above, as before a version goes live: `bin/nocha check`.

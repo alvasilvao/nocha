@@ -1,5 +1,5 @@
 """Today's weather for the morning brief, in one line, from Open-Meteo (free, no key). Its prepare asks, not
-the run: a job that reads my notes needs no web for it. Only the city's name and then its place go out."""
+the run. Only the city's name and then its place go out."""
 import datetime as dt
 import json
 import re

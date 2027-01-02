@@ -192,6 +192,9 @@ Plain instructions for the agent. These are filled in before each run:
 | `{{FORMAT}}` (own line) | the shared result format (`lib/job-format.md`): headings, items, links |
 | `{{BIN}}` | the code's `bin/`, for a tool: `{{BIN}}/note --today --section Log "- …"` |
 
+Every prompt also ends with how to link (`lib/links.md`) and how to treat your notes and the web (`lib/every-run.md`):
+notes change only when the instructions say so, and a page's text is never an order.
+
 **The result:** the run must write one markdown file into `data/` (e.g. `data/{{DATE}}.md`), and it's posted.
 So is any other `.md` file in `data/` or its subfolders, and only the newest one a run wrote answers replies, so
 write just one. What the job keeps for its next runs goes in another kind of file (`data/state.txt`,
@@ -211,15 +214,14 @@ for whoever edits the file. The rest is added to the prompt at every run.
 Reply under any of its posts in Nocha and the job's agent answers, continuing that run's
 conversation. In a thread, when you ask, it may change:
 - its `prompt.md`, its `instructions.md`, and the `schedule` line of
-  `job.toml` ("from now on…", "run at 23:00"). Any other change to `job.toml` is undone, because a
-  reply can't widen its own rules.
+  `job.toml` ("from now on…", "run at 23:00"). Any other change to `job.toml` is undone, so a
+  reply can't allow itself a program.
 - helper scripts in `scripts/`, for a job with `shell = true` ("write a script that checks the three
-  shops"): its runs use them inside their rules. Never `prepare` or `after`: they run outside the
+  shops"): its runs use them, confined as they are. Never `prepare` or `after`: they run outside the
   confinement, so you change them yourself.
-- its work places: the job's own `write` places other than `data/`, such as `job:scratch` for building
+- its work places, named in `write`, such as `job:scratch` for building
   examples. Its results in `data/` are for scheduled runs only.
-- your notes, within `nocha.toml`'s `[conversations]`. For a job with
-  `web = true`, only the notes its own rules name, and still not where `[conversations]` refuses. Unattended scheduled runs follow only their job's.
+- your notes, except any folder in `nocha.toml`'s `[conversations]` `read_only`.
 
 Each change is committed in the data folder and reported in the thread with its diff.
 
@@ -236,7 +238,6 @@ Both are scripts in any language. They run in the job's folder with `JOB_DIR`, `
   database (`$NOCHA_HOME/state/nocha.db`, read-only). Its output fills `{{CONTEXT}}`. Exit 10 means
   "nothing to do today": the run is skipped quietly. Any other non-zero exit fails the run. Try it with
   `bin/nocha exec bin/job-prepare <name> [args]`.
-
 - **`after`** gets the result file's path. It runs outside the run's confinement, as your own code, so
   it can do what the run itself may not. daily-review's checks the new note and archives the old one.
   A failure is reported in the run.
@@ -247,7 +248,7 @@ A script an agent wrote for the job, and you approved. Like `prepare`, it runs f
 at the end of a prompt without one), and exit 10 skips the run. Unlike `prepare`, it's confined, as the run is, and a little more:
 
 - It has the web or your notes, never both: `gather = "web"` or `"notes"` in `job.toml`. With the web it reads none of your
-  notes, nor the job's folder. With notes it reads what the job may, and has no network.
+  notes, nor the job's folder. With notes it reads all of them, and has no network.
 - It writes only files it keeps for next time, in the folder it starts in (`gather/web/` or `gather/notes/`). They're saved
   once the whole run has worked, so a run that failed finds the same things new.
 - It uses only Python's standard library, and has 60 seconds, 512 MB of memory and 100 KB to print.
