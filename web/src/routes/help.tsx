@@ -77,11 +77,11 @@ const SECTIONS: Section[] = [
           If you move the folder outside Nocha, the project page asks where it is now. It can also make a deleted agent again, and <b>Overview note</b> in <b>Settings</b> chooses another overview.
         </li>
         <li>
-          <b>Remove from sidebar</b> hides just the project section. You can still open the project from <b>Projects</b> and use <b>Show in sidebar</b> to bring the section back.
+          <b>Remove from sidebar</b> hides just the project section. You can still open the project from <b>Projects</b>. To bring the section back, turn on <b>Show in sidebar</b> in the project’s <b>Settings</b>.
         </li>
         <li>
           <b>Automatic memory</b> asks the agent to read an editable note in project chats and record confirmed decisions and preferences there.
-          It needs write access to the project folder. Turn it off in <b>Projects</b> to keep the note without automatic updates.
+          It needs write access to the project folder. Turn it off in the project’s <b>Settings</b> to keep the note without automatic updates.
         </li>
         <li>
           <b>Archive project…</b> in the menu of the section or the project (long-press or right-click it, there or on <b>Projects</b>) hides the section and pauses its agent’s jobs. Your notes and conversations stay in place.{' '}

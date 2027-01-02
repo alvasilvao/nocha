@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { longPress, root, router, server } from './ui'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 vi.doMock('@tanstack/react-router', () => ({
@@ -50,10 +50,14 @@ it('prefills the directory from a folder action and allows skipping the section'
   expect(server.newProject).toHaveBeenCalledWith({ data: expect.objectContaining({ name: 'Rome', existing: 'Trips/Rome', web: false, sidebar: false }) })
 })
 
-it('shows hidden projects with links to their contents and an option to show the section again', async () => {
+it('shows hidden projects with links to their contents, and the switches only in settings', async () => {
   Object.assign(root, { projects: [project] })
   show()
   for (const name of ['Herbs', 'Garden', 'Chat', 'Memory']) expect(screen.getByRole('link', { name })).toBeTruthy()
+  for (const name of ['Show in sidebar', 'Automatic memory']) expect(screen.queryByLabelText(name)).toBeNull()
+  cleanup()
+  render(<ProjectHome home={home} tab="settings" query="" />)
+  expect(screen.getByLabelText('Automatic memory')).toBeTruthy()
   fireEvent.click(screen.getByLabelText('Show in sidebar'))
   await waitFor(() => expect(server.showProjectSection).toHaveBeenCalledWith({ data: { id: 8, visible: true } }))
 })

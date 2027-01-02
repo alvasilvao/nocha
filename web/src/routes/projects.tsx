@@ -2,7 +2,6 @@ import { ProjectMark } from '#/components/ProjectMark'
 import { createFileRoute, Link, useLoaderData } from '@tanstack/react-router'
 import { MessageCircle, PenLine, Plus } from 'lucide-react'
 import { AgentIcon } from '#/components/AgentIcon'
-import { ProjectControls } from '#/components/ProjectControls'
 import { ProjectMenu } from '#/components/ProjectMenu'
 import { heldRow } from '#/components/RowMenu'
 import { PaneHeader } from '#/components/PaneHeader'
@@ -73,7 +72,6 @@ function ProjectRow({ project: p, icon }: { project: ProjectLink; icon: string }
             <Link {...noteLink(p.overview)} className="hover:underline">Overview</Link>
             {p.memory && <Link {...noteLink(p.memory)} className="hover:underline">Memory</Link>}
           </div>
-          <ProjectControls project={p} />
         </li>
       )}
     </ProjectMenu>
